@@ -92,14 +92,18 @@ Offline Billing & Invoicing Desktop Suite (Windows x64)
         $primaryExe = $exeFiles[0].Name
         $vcRedistStage = "build\windows\vc_redist.x64.exe"
         $hasVcRedist = $false
+        $prevProgress = $ProgressPreference
         try {
           Write-Host "Fetching Microsoft VC++ 2015-2022 x64 Redistributable for installer bundle..."
-          Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile $vcRedistStage -TimeoutSec 45
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile $vcRedistStage -TimeoutSec 45 -UseBasicParsing
           if ((Test-Path $vcRedistStage) -and ((Get-Item $vcRedistStage).Length -gt 1000000)) {
             $hasVcRedist = $true
           }
         } catch {
           Write-Warning "Could not download vc_redist.x64.exe ($_); building Inno Setup installer without bundled redistributable."
+        } finally {
+          $ProgressPreference = $prevProgress
         }
 
         $vcFilesLine = if ($hasVcRedist) { "Source: `"$((Resolve-Path $vcRedistStage).Path)`"; DestDir: `"{tmp}`"; Flags: deleteafterinstall" } else { "" }
@@ -134,7 +138,7 @@ $vcRunLine
 Filename: "{app}\$primaryExe"; Description: "Launch Offline Billing Suite"; Flags: nowait postinstall skipifsilent
 "@
         Set-Content -Path $issPath -Value $issContent -Encoding UTF8
-        & $isccPath $issPath
+        & $isccPath /Q $issPath
         if ($LASTEXITCODE -eq 0 -and (Test-Path "billing_app_windows_setup.exe")) {
           Invoke-CodeSignIfConfigured -TargetPath (Resolve-Path "billing_app_windows_setup.exe").Path
           Write-Host "Generated Windows installer: billing_app_windows_setup.exe"

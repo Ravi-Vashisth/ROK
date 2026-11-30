@@ -23,7 +23,6 @@ if [ -f "android/gradle.properties" ]; then
       grep -q "^org.gradle.daemon=" android/gradle.properties || echo "org.gradle.daemon=false"
       grep -q "^systemProp.org.gradle.internal.http.socketTimeout=" android/gradle.properties || echo "systemProp.org.gradle.internal.http.socketTimeout=120000"
       grep -q "^systemProp.org.gradle.internal.http.connectionTimeout=" android/gradle.properties || echo "systemProp.org.gradle.internal.http.connectionTimeout=120000"
-      grep -q "^systemProp.http.keepAlive=" android/gradle.properties || echo "systemProp.http.keepAlive=false"
     } >> android/gradle.properties
   fi
 fi

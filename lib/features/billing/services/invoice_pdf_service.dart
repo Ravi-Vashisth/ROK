@@ -103,6 +103,10 @@ class InvoicePdfService {
     final bool isWebp = mime == 'image/webp';
     final bool isRasterPngOrJpg = mime == 'image/png' || mime == 'image/jpeg';
 
+    if (!isWebp && !isRasterPngOrJpg) {
+      return rawBytes;
+    }
+
     if (!isWebp && rawBytes.length <= downsampleThresholdBytes) {
       return rawBytes;
     }
@@ -112,8 +116,9 @@ class InvoicePdfService {
     ui.Image? probeImage;
     ui.Image? scaledImage;
     try {
-      probeCodec = await ui.instantiateImageCodec(rawBytes);
-      final probeFrame = await probeCodec.getNextFrame();
+      const codecTimeout = Duration(seconds: 3);
+      probeCodec = await ui.instantiateImageCodec(rawBytes).timeout(codecTimeout);
+      final probeFrame = await probeCodec.getNextFrame().timeout(codecTimeout);
       probeImage = probeFrame.image;
       final srcW = probeImage.width;
       final srcH = probeImage.height;
@@ -122,9 +127,9 @@ class InvoicePdfService {
         if (!isWebp && isRasterPngOrJpg) {
           return rawBytes;
         }
-        final directPng = await probeImage.toByteData(
-          format: ui.ImageByteFormat.png,
-        );
+        final directPng = await probeImage
+            .toByteData(format: ui.ImageByteFormat.png)
+            .timeout(codecTimeout);
         if (directPng == null) {
           return isWebp ? Uint8List(0) : rawBytes;
         }
@@ -138,12 +143,12 @@ class InvoicePdfService {
         rawBytes,
         targetWidth: targetWidth,
         targetHeight: targetHeight,
-      );
-      final scaledFrame = await scaledCodec.getNextFrame();
+      ).timeout(codecTimeout);
+      final scaledFrame = await scaledCodec.getNextFrame().timeout(codecTimeout);
       scaledImage = scaledFrame.image;
-      final byteData = await scaledImage.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
+      final byteData = await scaledImage
+          .toByteData(format: ui.ImageByteFormat.png)
+          .timeout(codecTimeout);
       if (byteData == null) {
         return isWebp ? Uint8List(0) : rawBytes;
       }
