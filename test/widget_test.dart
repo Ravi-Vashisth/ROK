@@ -19,6 +19,22 @@ import 'package:billing_app/features/invoices/presentation/invoice_editor_screen
 import 'package:billing_app/features/items/presentation/items_catalog_tab.dart';
 import 'package:billing_app/features/payments/presentation/record_payment_dialog.dart';
 
+Future<List<FlutterErrorDetails>> _runCapturingFlutterErrors(
+  Future<void> Function() body,
+) async {
+  final capturedErrors = <FlutterErrorDetails>[];
+  final previousOnError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    capturedErrors.add(details);
+  };
+  try {
+    await body();
+  } finally {
+    FlutterError.onError = previousOnError;
+  }
+  return capturedErrors;
+}
+
 Database _createSeededInMemoryDb({String themeMode = 'light'}) {
   final db = sqlite3.openInMemory();
   initializeLocalSchema(db);
@@ -228,49 +244,41 @@ void main() {
             addTearDown(tester.view.resetDevicePixelRatio);
             addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-            final capturedErrors = <FlutterErrorDetails>[];
-            final previousOnError = FlutterError.onError;
-            FlutterError.onError = (details) {
-              capturedErrors.add(details);
-            };
-            addTearDown(() => FlutterError.onError = previousOnError);
+            final navType = viewportEntry.value.width >= 900 ? NavigationRail : NavigationBar;
+            var foundAllTabs = true;
+            final capturedErrors = await _runCapturingFlutterErrors(() async {
+              await tester.pumpWidget(
+                ProviderScope(
+                  overrides: [
+                    databaseProvider.overrideWithValue(db),
+                  ],
+                  child: const BillingDesktopApp(),
+                ),
+              );
+              await tester.pumpAndSettle();
 
-            await tester.pumpWidget(
-              ProviderScope(
-                overrides: [
-                  databaseProvider.overrideWithValue(db),
-                ],
-                child: const BillingDesktopApp(),
-              ),
-            );
-            await tester.pumpAndSettle();
+              for (final tabLabel in const ['Sales', 'Expenses', 'Settings', 'Dashboard']) {
+                final navTabFinder = find.descendant(
+                  of: find.byType(navType),
+                  matching: find.text(tabLabel),
+                );
+                if (navTabFinder.evaluate().length != 1) {
+                  foundAllTabs = false;
+                  continue;
+                }
+                await tester.tap(navTabFinder);
+                await tester.pumpAndSettle();
+              }
+            });
 
+            expect(foundAllTabs, isTrue, reason: 'Expected all 4 navigation destinations in $navType');
             expect(tester.takeException(), isNull);
             expect(
               capturedErrors,
               isEmpty,
-              reason: 'Dashboard overflow/error on ${viewportEntry.key} (${themeEntry.key}): '
+              reason: 'BillingDesktopApp overflow/error on ${viewportEntry.key} (${themeEntry.key}): '
                   '${capturedErrors.map((e) => e.exceptionAsString()).join('; ')}',
             );
-
-            final navType = viewportEntry.value.width >= 900 ? NavigationRail : NavigationBar;
-            for (final tabLabel in const ['Sales', 'Expenses', 'Settings', 'Dashboard']) {
-              final navTabFinder = find.descendant(
-                of: find.byType(navType),
-                matching: find.text(tabLabel),
-              );
-              expect(navTabFinder, findsOneWidget);
-              await tester.tap(navTabFinder);
-              await tester.pumpAndSettle();
-
-              expect(tester.takeException(), isNull);
-              expect(
-                capturedErrors,
-                isEmpty,
-                reason: '$tabLabel overflow/error on ${viewportEntry.key} (${themeEntry.key}): '
-                    '${capturedErrors.map((e) => e.exceptionAsString()).join('; ')}',
-              );
-            }
           },
         );
       }
@@ -296,13 +304,6 @@ void main() {
             addTearDown(tester.view.resetPhysicalSize);
             addTearDown(tester.view.resetDevicePixelRatio);
 
-            final capturedErrors = <FlutterErrorDetails>[];
-            final previousOnError = FlutterError.onError;
-            FlutterError.onError = (details) {
-              capturedErrors.add(details);
-            };
-            addTearDown(() => FlutterError.onError = previousOnError);
-
             const seededClient = Client(
               id: 'client-seed-1',
               name: 'Acme Global Corp',
@@ -313,30 +314,32 @@ void main() {
               createdAt: '2026-04-10T10:00:00Z',
             );
 
-            await tester.pumpWidget(
-              ProviderScope(
-                overrides: [
-                  databaseProvider.overrideWithValue(db),
-                ],
-                child: MaterialApp(
-                  theme: AppTheme.lightTheme(),
-                  darkTheme: AppTheme.darkTheme(),
-                  themeMode: themeEntry.value == 'dark' ? ThemeMode.dark : ThemeMode.light,
-                  home: MediaQuery(
-                    data: MediaQueryData(
-                      size: viewportEntry.value,
-                      textScaler: const TextScaler.linear(2.0),
-                    ),
-                    child: const Scaffold(
-                      body: Center(
-                        child: ClientStatementDialog(client: seededClient),
+            final capturedErrors = await _runCapturingFlutterErrors(() async {
+              await tester.pumpWidget(
+                ProviderScope(
+                  overrides: [
+                    databaseProvider.overrideWithValue(db),
+                  ],
+                  child: MaterialApp(
+                    theme: AppTheme.lightTheme(),
+                    darkTheme: AppTheme.darkTheme(),
+                    themeMode: themeEntry.value == 'dark' ? ThemeMode.dark : ThemeMode.light,
+                    home: MediaQuery(
+                      data: MediaQueryData(
+                        size: viewportEntry.value,
+                        textScaler: const TextScaler.linear(2.0),
+                      ),
+                      child: const Scaffold(
+                        body: Center(
+                          child: ClientStatementDialog(client: seededClient),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            );
-            await tester.pumpAndSettle();
+              );
+              await tester.pumpAndSettle();
+            });
 
             expect(find.textContaining('Acme Global Corp'), findsWidgets);
             expect(tester.takeException(), isNull);
@@ -365,13 +368,6 @@ void main() {
             addTearDown(tester.view.resetPhysicalSize);
             addTearDown(tester.view.resetDevicePixelRatio);
 
-            final capturedErrors = <FlutterErrorDetails>[];
-            final previousOnError = FlutterError.onError;
-            FlutterError.onError = (details) {
-              capturedErrors.add(details);
-            };
-            addTearDown(() => FlutterError.onError = previousOnError);
-
             const seededInvoice = InvoiceRecord(
               id: 'inv-seed-1',
               clientId: 'client-seed-1',
@@ -397,6 +393,7 @@ void main() {
               'ClientsTab': const Scaffold(body: ClientsTab()),
               'ItemsCatalogTab': const Scaffold(body: ItemsCatalogTab()),
               'OfflineEstimatesList': const Scaffold(body: OfflineEstimatesList()),
+              'InvoiceEditorScreen': const InvoiceEditorScreen(),
               'RecordPaymentDialog': const Scaffold(
                 body: Center(child: RecordPaymentDialog(invoice: seededInvoice)),
               ),
@@ -406,26 +403,28 @@ void main() {
             };
 
             for (final entry in targets.entries) {
-              await tester.pumpWidget(
-                ProviderScope(
-                  overrides: [
-                    databaseProvider.overrideWithValue(db),
-                  ],
-                  child: MaterialApp(
-                    theme: AppTheme.lightTheme(),
-                    darkTheme: AppTheme.darkTheme(),
-                    themeMode: themeEntry.value == 'dark' ? ThemeMode.dark : ThemeMode.light,
-                    home: MediaQuery(
-                      data: MediaQueryData(
-                        size: viewportEntry.value,
-                        textScaler: const TextScaler.linear(2.0),
+              final capturedErrors = await _runCapturingFlutterErrors(() async {
+                await tester.pumpWidget(
+                  ProviderScope(
+                    overrides: [
+                      databaseProvider.overrideWithValue(db),
+                    ],
+                    child: MaterialApp(
+                      theme: AppTheme.lightTheme(),
+                      darkTheme: AppTheme.darkTheme(),
+                      themeMode: themeEntry.value == 'dark' ? ThemeMode.dark : ThemeMode.light,
+                      home: MediaQuery(
+                        data: MediaQueryData(
+                          size: viewportEntry.value,
+                          textScaler: const TextScaler.linear(2.0),
+                        ),
+                        child: entry.value,
                       ),
-                      child: entry.value,
                     ),
                   ),
-                ),
-              );
-              await tester.pumpAndSettle();
+                );
+                await tester.pumpAndSettle();
+              });
 
               expect(tester.takeException(), isNull, reason: '${entry.key} threw exception');
               expect(
@@ -717,25 +716,22 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final capturedErrors = <FlutterErrorDetails>[];
-      final previousOnError = FlutterError.onError;
-      FlutterError.onError = (details) => capturedErrors.add(details);
-      addTearDown(() => FlutterError.onError = previousOnError);
+      final capturedErrors = await _runCapturingFlutterErrors(() async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [databaseProvider.overrideWithValue(db)],
+            child: const BillingDesktopApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [databaseProvider.overrideWithValue(db)],
-          child: const BillingDesktopApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final salesTab = find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Sales'),
-      );
-      await tester.tap(salesTab);
-      await tester.pumpAndSettle();
+        final salesTab = find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Sales'),
+        );
+        await tester.tap(salesTab);
+        await tester.pumpAndSettle();
+      });
 
       expect(find.text('INV-0001'), findsOneWidget);
       expect(tester.takeException(), isNull);

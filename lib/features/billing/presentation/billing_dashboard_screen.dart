@@ -193,15 +193,22 @@ class _BillingDashboardScreenState extends ConsumerState<BillingDashboardScreen>
                       actions: [
                         buildCurrencyBadge(),
                         const SizedBox(width: 10),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colorScheme.primaryContainer,
-                            foregroundColor: colorScheme.onPrimaryContainer,
+                        if (constraints.maxWidth < 1060)
+                          IconButton(
+                            tooltip: 'Export Accountant CSV',
+                            icon: const Icon(Icons.file_download),
+                            onPressed: _handleExportCsv,
+                          )
+                        else
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: colorScheme.primaryContainer,
+                              foregroundColor: colorScheme.onPrimaryContainer,
+                            ),
+                            icon: const Icon(Icons.file_download, size: 16),
+                            label: const Text('Export Accountant CSV', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                            onPressed: _handleExportCsv,
                           ),
-                          icon: const Icon(Icons.file_download, size: 16),
-                          label: const Text('Export Accountant CSV', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                          onPressed: _handleExportCsv,
-                        ),
                         const SizedBox(width: 8),
                         IconButton(
                           tooltip: 'Business Profile Settings',
@@ -319,21 +326,37 @@ class _BillingDashboardScreenState extends ConsumerState<BillingDashboardScreen>
               color: Theme.of(context).navigationBarTheme.backgroundColor,
               child: SafeArea(
                 top: false,
-                child: NavigationBar(
-                  selectedIndex: _selectedTab < 4 ? _selectedTab : 0,
-                  onDestinationSelected: (index) {
-                    setState(() {
-                      _selectedTab = index;
-                      if (index == 1) _salesSubTab = 0;
-                      if (index == 3) _settingsSubTab = 0;
-                    });
-                  },
-                  destinations: const [
-                    NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
-                    NavigationDestination(icon: Icon(Icons.work_outline), label: 'Sales'),
-                    NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'Expenses'),
-                    NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Settings'),
-                  ],
+                child: MediaQuery.withClampedTextScaling(
+                  minScaleFactor: 1.0,
+                  maxScaleFactor: isVeryNarrow ? 1.15 : 1.3,
+                  child: NavigationBarTheme(
+                    data: Theme.of(context).navigationBarTheme.copyWith(
+                      height: isVeryNarrow ? 76 : 80,
+                      labelTextStyle: WidgetStatePropertyAll(
+                        TextStyle(
+                          fontSize: isVeryNarrow ? 10.5 : 12,
+                          fontWeight: FontWeight.w600,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    child: NavigationBar(
+                      selectedIndex: _selectedTab < 4 ? _selectedTab : 0,
+                      onDestinationSelected: (index) {
+                        setState(() {
+                          _selectedTab = index;
+                          if (index == 1) _salesSubTab = 0;
+                          if (index == 3) _settingsSubTab = 0;
+                        });
+                      },
+                      destinations: const [
+                        NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
+                        NavigationDestination(icon: Icon(Icons.work_outline), label: 'Sales'),
+                        NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'Expenses'),
+                        NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Settings'),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

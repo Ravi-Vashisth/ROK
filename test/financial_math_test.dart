@@ -2036,7 +2036,7 @@ void main() {
 
       // 4. Per-expense CSV formats each row with its own currency code & decimals
       final expCsv = CsvExportService.generateExpensesCsv(
-        expenses: allExpenses,
+        expenses: container.read(expensesProvider),
         currencyCode: 'KWD',
       );
       expect(expCsv, contains(',"JPY",18000,1800,19800,'));

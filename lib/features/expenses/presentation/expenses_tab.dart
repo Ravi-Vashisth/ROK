@@ -519,30 +519,31 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
                           notesField,
                         ],
                         const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 10,
-                            runSpacing: 10,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
+                        LayoutBuilder(
+                          builder: (context, actionConstraints) {
+                            return SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 10,
+                                runSpacing: 10,
                                 children: [
-                                  OutlinedButton.icon(
-                                    onPressed: _pickReceiptFile,
-                                    icon: const Icon(Icons.attach_file, size: 16),
-                                    label: ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 210),
-                                      child: Text(
-                                        _receiptName.isNotEmpty ? 'Receipt: $_receiptName' : 'Attach Receipt (Image/PDF)',
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(maxWidth: actionConstraints.maxWidth),
+                                    child: OutlinedButton.icon(
+                                      onPressed: _pickReceiptFile,
+                                      icon: const Icon(Icons.attach_file, size: 16),
+                                      label: Text(
+                                        _receiptName.isNotEmpty
+                                            ? 'Receipt: $_receiptName'
+                                            : 'Attach Receipt (Image/PDF)',
+                                        maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                   ),
-                                  if (_receiptName.isNotEmpty) ...[
-                                    const SizedBox(width: 4),
+                                  if (_receiptName.isNotEmpty)
                                     IconButton(
                                       tooltip: 'Remove Attachment',
                                       icon: Icon(Icons.close, color: Theme.of(context).colorScheme.error, size: 18),
@@ -551,16 +552,15 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
                                         _receiptName = '';
                                       }),
                                     ),
-                                  ],
+                                  FilledButton.icon(
+                                    onPressed: _handleAddExpense,
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Book Expense'),
+                                  ),
                                 ],
                               ),
-                              FilledButton.icon(
-                                onPressed: _handleAddExpense,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Book Expense'),
-                              ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -959,6 +959,10 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
         : [..._baseCategories, _category];
 
     return AlertDialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 24,
+        vertical: 24,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       title: Text('Edit Expense Record (${resolved.code})'),
       content: ConstrainedBox(
@@ -1034,8 +1038,8 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
                   decoration: const InputDecoration(labelText: 'Notes / Purpose'),
                 ),
                 const SizedBox(height: 14),
-                Builder(
-                  builder: (context) {
+                LayoutBuilder(
+                  builder: (context, receiptConstraints) {
                     final hasReceiptAttachment =
                         _receiptBase64.isNotEmpty || (!_receiptTouched && widget.expense.hasReceipt);
                     return Wrap(
@@ -1043,17 +1047,18 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: _pickReceipt,
-                          icon: const Icon(Icons.attach_file, size: 16),
-                          label: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 220),
-                            child: Text(
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: receiptConstraints.maxWidth),
+                          child: OutlinedButton.icon(
+                            onPressed: _pickReceipt,
+                            icon: const Icon(Icons.attach_file, size: 16),
+                            label: Text(
                               _receiptName.isNotEmpty
                                   ? 'Receipt: $_receiptName'
                                   : (hasReceiptAttachment
                                       ? 'Replace Attached Receipt'
                                       : 'Attach Receipt (Image/PDF)'),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

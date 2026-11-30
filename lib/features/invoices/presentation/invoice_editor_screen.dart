@@ -561,6 +561,7 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
   }
 
   Widget _buildMobileView(BusinessProfile profile) {
+    final isVeryNarrow = MediaQuery.sizeOf(context).width < 460;
     return SafeArea(
       top: false,
       child: Column(
@@ -568,13 +569,29 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
           Expanded(
             child: _mobileTabIndex == 0 ? _buildEditor(profile) : _buildPreview(profile),
           ),
-          NavigationBar(
-            selectedIndex: _mobileTabIndex,
-            onDestinationSelected: (i) => setState(() => _mobileTabIndex = i),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.edit_note), label: 'Editor'),
-              NavigationDestination(icon: Icon(Icons.preview_outlined), label: 'Live A4 Preview'),
-            ],
+          MediaQuery.withClampedTextScaling(
+            minScaleFactor: 1.0,
+            maxScaleFactor: isVeryNarrow ? 1.15 : 1.3,
+            child: NavigationBarTheme(
+              data: Theme.of(context).navigationBarTheme.copyWith(
+                height: isVeryNarrow ? 76 : 80,
+                labelTextStyle: WidgetStatePropertyAll(
+                  TextStyle(
+                    fontSize: isVeryNarrow ? 10.5 : 12,
+                    fontWeight: FontWeight.w600,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              child: NavigationBar(
+                selectedIndex: _mobileTabIndex,
+                onDestinationSelected: (i) => setState(() => _mobileTabIndex = i),
+                destinations: const [
+                  NavigationDestination(icon: Icon(Icons.edit_note), label: 'Editor'),
+                  NavigationDestination(icon: Icon(Icons.preview_outlined), label: 'Live A4 Preview'),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -805,13 +822,10 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
 
           // Catalog Quick Insert Dropdown
           if (catalog.isNotEmpty) ...[
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 6,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       Icons.flash_on,
@@ -819,36 +833,56 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
                       color: AppSemanticColors.resolve(Theme.of(context).brightness, SemanticStatus.warning).icon,
                     ),
                     const SizedBox(width: 6),
-                    const Text('Quick-Insert from Catalog:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    const Expanded(
+                      child: Text(
+                        'Quick-Insert from Catalog:',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ),
                   ],
                 ),
-                DropdownButton<String>(
-                  hint: const Text('Select preset item...', style: TextStyle(fontSize: 12)),
-                  underline: const SizedBox(),
-                  items: catalog.map((item) {
-                    final itemCur = resolveEffectiveCurrency(
-                      recordCode: item.currencyCode,
-                      recordDecimals: item.currencyCode.trim().isNotEmpty ? item.currencyDecimals : null,
-                      defaultCode: curCode,
-                      defaultSymbol: curSym,
-                      defaultDecimals: curDec,
-                    );
-                    final priceLabel = formatMoney(
-                      item.defaultPriceCents,
-                      symbol: itemCur.symbol,
-                      decimals: itemCur.decimals,
-                      currencyCode: itemCur.code,
-                    );
-                    return DropdownMenuItem(
-                      value: item.id,
-                      child: Text('${item.title} ($priceLabel)', style: const TextStyle(fontSize: 12)),
-                    );
-                  }).toList(),
-                  onChanged: (itemId) {
-                    if (itemId == null) return;
-                    final item = catalog.firstWhere((it) => it.id == itemId);
-                    _handleSelectPresetItem(item, curCode, curSym, curDec);
-                  },
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    hint: const Text(
+                      'Select preset item...',
+                      style: TextStyle(fontSize: 12),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    underline: const SizedBox(),
+                    items: catalog.map((item) {
+                      final itemCur = resolveEffectiveCurrency(
+                        recordCode: item.currencyCode,
+                        recordDecimals: item.currencyCode.trim().isNotEmpty ? item.currencyDecimals : null,
+                        defaultCode: curCode,
+                        defaultSymbol: curSym,
+                        defaultDecimals: curDec,
+                      );
+                      final priceLabel = formatMoney(
+                        item.defaultPriceCents,
+                        symbol: itemCur.symbol,
+                        decimals: itemCur.decimals,
+                        currencyCode: itemCur.code,
+                      );
+                      return DropdownMenuItem(
+                        value: item.id,
+                        child: Text(
+                          '${item.title} ($priceLabel)',
+                          style: const TextStyle(fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (itemId) {
+                      if (itemId == null) return;
+                      final item = catalog.firstWhere((it) => it.id == itemId);
+                      _handleSelectPresetItem(item, curCode, curSym, curDec);
+                    },
+                  ),
                 ),
               ],
             ),
