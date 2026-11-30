@@ -45,18 +45,24 @@ jobs:
         run: flutter build windows --release --no-pub
       - name: Sign, Package Installer & Portable Zip
         timeout-minutes: 5
-        shell: powershell
+        shell: pwsh
         env:
           WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
           $pfxPath = ""
           try {
+            $patchArgs = @('-ExecutionPolicy', 'Bypass', '-File', 'scripts/patch_windows.ps1', '-FinalizeBundle', '-BuildInstaller')
             if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CERT_PFX_BASE64)) {
               $pfxPath = Join-Path $env:RUNNER_TEMP "windows_codesign.pfx"
               [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+              $patchArgs += @('-PfxPath', $pfxPath)
+              if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CERT_PASSWORD)) {
+                $patchArgs += @('-PfxPassword', $env:WINDOWS_CERT_PASSWORD)
+              }
             }
-            pwsh -ExecutionPolicy Bypass -File scripts/patch_windows.ps1 -FinalizeBundle -BuildInstaller -PfxPath $pfxPath -PfxPassword $env:WINDOWS_CERT_PASSWORD
+            & pwsh @patchArgs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath billing_app_windows.zip -Force
           } finally {
             if (-not [string]::IsNullOrWhiteSpace($pfxPath) -and (Test-Path $pfxPath)) {

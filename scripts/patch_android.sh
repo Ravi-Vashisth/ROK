@@ -76,6 +76,24 @@ fi
 if [ -f "android/app/build.gradle.kts" ]; then
   sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/g' android/app/build.gradle.kts || true
   sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 36/g' android/app/build.gradle.kts || true
+  python3 - android/app/build.gradle.kts << 'PYEOF'
+import sys
+
+path = sys.argv[1]
+with open(path, 'r', encoding='utf-8') as f:
+    src = f.read()
+
+imports = []
+if 'import java.io.FileInputStream' not in src:
+    imports.append('import java.io.FileInputStream')
+if 'import java.util.Properties' not in src:
+    imports.append('import java.util.Properties')
+
+if imports:
+    src = '\n'.join(imports) + '\n' + src
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(src)
+PYEOF
   if ! grep -q "BILLING_APP_ANDROID_LINT_PATCH" android/app/build.gradle.kts; then
     cat << 'EOF' >> android/app/build.gradle.kts
 
@@ -94,11 +112,11 @@ EOF
 // BILLING_APP_RELEASE_SIGNING
 val billingKeystorePropsFile = rootProject.file("key.properties")
 if (billingKeystorePropsFile.exists()) {
-    val billingKeystoreProps = java.util.Properties()
-    java.io.FileInputStream(billingKeystorePropsFile).use { billingKeystoreProps.load(it) }
+    val billingKeystoreProps = Properties()
+    FileInputStream(billingKeystorePropsFile).use { billingKeystoreProps.load(it) }
     android {
         signingConfigs {
-            create("release") {
+            maybeCreate("release").apply {
                 keyAlias = billingKeystoreProps.getProperty("keyAlias")
                 keyPassword = billingKeystoreProps.getProperty("keyPassword")
                 val storeFilePath = billingKeystoreProps.getProperty("storeFile")?.trim()

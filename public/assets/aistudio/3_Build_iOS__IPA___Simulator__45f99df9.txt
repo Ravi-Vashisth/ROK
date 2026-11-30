@@ -1,0 +1,605 @@
+﻿2026-11-30T09:54:36.2160420Z Current runner version: '2.338.2'
+2026-11-30T09:54:36.2195970Z ##[group]Runner Image Provisioner
+2026-11-30T09:54:36.2196690Z Hosted Compute Agent
+2026-11-30T09:54:36.2197100Z Version: 20261111.635
+2026-11-30T09:54:36.2197600Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-30T09:54:36.2198150Z Build Date: 2026-11-11T01:49:01Z
+2026-11-30T09:54:36.2198620Z Worker ID: {470dbf2b-cad0-4565-b1ab-2090eacce4ab}
+2026-11-30T09:54:36.2199970Z Region: westus
+2026-11-30T09:54:36.2200370Z Cloud: MacCloud
+2026-11-30T09:54:36.2200740Z ##[endgroup]
+2026-11-30T09:54:36.2202290Z ##[group]Operating System
+2026-11-30T09:54:36.2202740Z macOS
+2026-11-30T09:54:36.2203150Z 26.7.2
+2026-11-30T09:54:36.2204000Z 25G332
+2026-11-30T09:54:36.2205150Z ##[endgroup]
+2026-11-30T09:54:36.2206100Z ##[group]Runner Image
+2026-11-30T09:54:36.2207180Z Image: macos-26-arm64
+2026-11-30T09:54:36.2208380Z Version: 20261123.0526.1
+2026-11-30T09:54:36.2210870Z Included Software: https://github.com/actions/runner-images/blob/macos-26-arm64/20261123.0526/images/macos/macos-26-arm64-Readme.md
+2026-11-30T09:54:36.2212140Z Image Release: https://github.com/actions/runner-images/releases/tag/macos-26-arm64%2F20261123.0526
+2026-11-30T09:54:36.2212910Z ##[endgroup]
+2026-11-30T09:54:36.2213840Z ##[group]GITHUB_TOKEN Permissions
+2026-11-30T09:54:36.2216270Z Contents: write
+2026-11-30T09:54:36.2216740Z Metadata: read
+2026-11-30T09:54:36.2217220Z ##[endgroup]
+2026-11-30T09:54:36.2219860Z Secret source: Actions
+2026-11-30T09:54:36.2220700Z Cache mode: write
+2026-11-30T09:54:36.2221330Z Prepare workflow directory
+2026-11-30T09:54:36.2666560Z Prepare all required actions
+2026-11-30T09:54:36.2734060Z Getting action download info
+2026-11-30T09:54:36.5176710Z Download action repository 'actions/checkout@v4.2.2' (SHA:11bd71901bbe5b1630ceea73d27597364c9af683)
+2026-11-30T09:54:36.8037590Z Download action repository 'subosito/flutter-action@v2.18.0' (SHA:f2c4f6686ca8e8d6e6d0f28410eeef506ed66aff)
+2026-11-30T09:54:38.0211160Z Download action repository 'actions/upload-artifact@v4.4.3' (SHA:b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882)
+2026-11-30T09:54:38.4996290Z Getting action download info
+2026-11-30T09:54:38.5877260Z Download action repository 'actions/cache@v4' (SHA:0057852bfaa89a56745cba8c7296529d2fc39830)
+2026-11-30T09:54:38.9628620Z Complete job name: Build iOS (IPA / Simulator)
+2026-11-30T09:54:39.0605470Z ##[group]Run actions/checkout@v4.2.2
+2026-11-30T09:54:39.0609100Z with:
+2026-11-30T09:54:39.0610620Z   repository: Ravi-Vashisth/ROK
+2026-11-30T09:54:39.0622640Z   token: ***
+2026-11-30T09:54:39.0623430Z   ssh-strict: true
+2026-11-30T09:54:39.0624050Z   ssh-user: git
+2026-11-30T09:54:39.0624690Z   persist-credentials: true
+2026-11-30T09:54:39.0625380Z   clean: true
+2026-11-30T09:54:39.0626380Z   sparse-checkout-cone-mode: true
+2026-11-30T09:54:39.0627170Z   fetch-depth: 1
+2026-11-30T09:54:39.0627880Z   fetch-tags: false
+2026-11-30T09:54:39.0628600Z   show-progress: true
+2026-11-30T09:54:39.0629310Z   lfs: false
+2026-11-30T09:54:39.0629980Z   submodules: false
+2026-11-30T09:54:39.0630730Z   set-safe-directory: true
+2026-11-30T09:54:39.0632230Z ##[endgroup]
+2026-11-30T09:54:39.5523490Z Syncing repository: Ravi-Vashisth/ROK
+2026-11-30T09:54:39.5525710Z ##[group]Getting Git version info
+2026-11-30T09:54:39.5526750Z Working directory is '/Users/runner/work/ROK/ROK'
+2026-11-30T09:54:39.5528130Z [command]/opt/homebrew/bin/git version
+2026-11-30T09:54:39.5781770Z git version 2.56.1
+2026-11-30T09:54:39.5808480Z ##[endgroup]
+2026-11-30T09:54:39.5825690Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/549590dd-1580-4df0-ac15-7cf30b0485ab/.gitconfig'
+2026-11-30T09:54:39.5837300Z Temporarily overriding HOME='/Users/runner/work/_temp/549590dd-1580-4df0-ac15-7cf30b0485ab' before making global git config changes
+2026-11-30T09:54:39.5840380Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T09:54:39.5845060Z [command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/ROK/ROK
+2026-11-30T09:54:39.5996930Z Deleting the contents of '/Users/runner/work/ROK/ROK'
+2026-11-30T09:54:39.6002440Z ##[group]Initializing the repository
+2026-11-30T09:54:39.6005010Z [command]/opt/homebrew/bin/git init /Users/runner/work/ROK/ROK
+2026-11-30T09:54:39.6273940Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-30T09:54:39.6275950Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-30T09:54:39.6277760Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-30T09:54:39.6278800Z hint: call:
+2026-11-30T09:54:39.6279380Z hint:
+2026-11-30T09:54:39.6280300Z hint: 	git config --global init.defaultBranch <name>
+2026-11-30T09:54:39.6281290Z hint:
+2026-11-30T09:54:39.6282120Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-30T09:54:39.6283950Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-30T09:54:39.6285340Z hint:
+2026-11-30T09:54:39.6286060Z hint: 	git branch -m <name>
+2026-11-30T09:54:39.6286750Z hint:
+2026-11-30T09:54:39.6287760Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-30T09:54:39.6289360Z Initialized empty Git repository in /Users/runner/work/ROK/ROK/.git/
+2026-11-30T09:54:39.6291840Z [command]/opt/homebrew/bin/git remote add origin https://github.com/Ravi-Vashisth/ROK
+2026-11-30T09:54:39.6364040Z ##[endgroup]
+2026-11-30T09:54:39.6365930Z ##[group]Disabling automatic garbage collection
+2026-11-30T09:54:39.6367120Z [command]/opt/homebrew/bin/git config --local gc.auto 0
+2026-11-30T09:54:39.6437410Z ##[endgroup]
+2026-11-30T09:54:39.6438390Z ##[group]Setting up auth
+2026-11-30T09:54:39.6442550Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T09:54:39.6511670Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-30T09:54:39.7527070Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T09:54:39.7611150Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-30T09:54:39.8996280Z [command]/opt/homebrew/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-30T09:54:39.9157770Z ##[endgroup]
+2026-11-30T09:54:39.9159390Z ##[group]Fetching the repository
+2026-11-30T09:54:39.9173590Z [command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +d40234fab3c9de17967cc2fe078abc7ede4e1306:refs/remotes/origin/main
+2026-11-30T09:54:41.6112720Z From https://github.com/Ravi-Vashisth/ROK
+2026-11-30T09:54:41.6113560Z  * [new ref]         d40234fab3c9de17967cc2fe078abc7ede4e1306 -> origin/main
+2026-11-30T09:54:41.6190020Z ##[endgroup]
+2026-11-30T09:54:41.6190660Z ##[group]Determining the checkout info
+2026-11-30T09:54:41.6193840Z ##[endgroup]
+2026-11-30T09:54:41.6202100Z [command]/opt/homebrew/bin/git sparse-checkout disable
+2026-11-30T09:54:41.6841270Z [command]/opt/homebrew/bin/git config --local --unset-all extensions.worktreeConfig
+2026-11-30T09:54:41.6988350Z ##[group]Checking out the ref
+2026-11-30T09:54:41.6991290Z [command]/opt/homebrew/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-11-30T09:54:42.7228880Z Switched to a new branch 'main'
+2026-11-30T09:54:42.7231930Z branch 'main' set up to track 'origin/main'.
+2026-11-30T09:54:42.7269410Z ##[endgroup]
+2026-11-30T09:54:42.7429660Z [command]/opt/homebrew/bin/git log -1 --format=%H
+2026-11-30T09:54:42.7581880Z d40234fab3c9de17967cc2fe078abc7ede4e1306
+2026-11-30T09:54:42.8153450Z ##[group]Run subosito/flutter-action@v2.18.0
+2026-11-30T09:54:42.8153860Z with:
+2026-11-30T09:54:42.8154110Z   channel: stable
+2026-11-30T09:54:42.8156310Z   cache: true
+2026-11-30T09:54:42.8156600Z   architecture: ARM64
+2026-11-30T09:54:42.8156860Z   pub-cache-path: default
+2026-11-30T09:54:42.8157110Z   dry-run: false
+2026-11-30T09:54:42.8157690Z   git-source: https://github.com/flutter/flutter.git
+2026-11-30T09:54:42.8158780Z ##[endgroup]
+2026-11-30T09:54:42.8234870Z ##[start-action display=Make yq tool available on Windows runners;id=__subosito_flutter-action.__run]
+2026-11-30T09:54:42.8340310Z ##[end-action id=__subosito_flutter-action.__run;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-11-30T09:54:42.8343050Z ##[start-action display=Make setup script executable;id=__subosito_flutter-action.__run_2]
+2026-11-30T09:54:42.8394740Z ##[group]Run chmod +x "$GITHUB_ACTION_PATH/setup.sh"
+2026-11-30T09:54:42.8395200Z [36;1mchmod +x "$GITHUB_ACTION_PATH/setup.sh"[0m
+2026-11-30T09:54:42.8482790Z shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-30T09:54:42.8483250Z ##[endgroup]
+2026-11-30T09:54:42.9382610Z ##[end-action id=__subosito_flutter-action.__run_2;outcome=success;conclusion=success;duration_ms=103]
+2026-11-30T09:54:42.9386130Z ##[start-action display=Set action inputs;id=__subosito_flutter-action.flutter-action]
+2026-11-30T09:54:42.9437430Z ##[group]Run $GITHUB_ACTION_PATH/setup.sh -p \
+2026-11-30T09:54:42.9437780Z [36;1m$GITHUB_ACTION_PATH/setup.sh -p \[0m
+2026-11-30T09:54:42.9438030Z [36;1m  -n '' \[0m
+2026-11-30T09:54:42.9438190Z [36;1m  -f '' \[0m
+2026-11-30T09:54:42.9438390Z [36;1m  -a 'ARM64' \[0m
+2026-11-30T09:54:42.9438570Z [36;1m  -k '' \[0m
+2026-11-30T09:54:42.9438760Z [36;1m  -c '' \[0m
+2026-11-30T09:54:42.9438970Z [36;1m  -l '' \[0m
+2026-11-30T09:54:42.9439160Z [36;1m  -d 'default' \[0m
+2026-11-30T09:54:42.9439560Z [36;1m  -g 'https://github.com/flutter/flutter.git' \[0m
+2026-11-30T09:54:42.9439830Z [36;1m  stable[0m
+2026-11-30T09:54:42.9477790Z shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-30T09:54:42.9478100Z ##[endgroup]
+2026-11-30T09:54:43.7272910Z ##[end-action id=__subosito_flutter-action.flutter-action;outcome=success;conclusion=success;duration_ms=788]
+2026-11-30T09:54:43.7277080Z ##[start-action display=Cache Flutter;id=__subosito_flutter-action.__actions_cache]
+2026-11-30T09:54:43.7321150Z ##[group]Run actions/cache@v4
+2026-11-30T09:54:43.7321410Z with:
+2026-11-30T09:54:43.7321670Z   path: /Users/runner/hostedtoolcache/flutter/stable-3.50.1-arm64
+2026-11-30T09:54:43.7322090Z   key: flutter-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7
+2026-11-30T09:54:43.7322610Z   restore-keys: flutter-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7
+
+2026-11-30T09:54:43.7323000Z   enableCrossOsArchive: false
+2026-11-30T09:54:43.7323230Z   fail-on-cache-miss: false
+2026-11-30T09:54:43.7323410Z   lookup-only: false
+2026-11-30T09:54:43.7323630Z   save-always: false
+2026-11-30T09:54:43.7323880Z ##[endgroup]
+2026-11-30T09:54:43.8940730Z (node:1193) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T09:54:43.8941740Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T09:54:43.9930730Z Cache not found for input keys: flutter-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7, flutter-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7
+2026-11-30T09:54:43.9970790Z ##[end-action id=__subosito_flutter-action.__actions_cache;outcome=success;conclusion=success;duration_ms=269]
+2026-11-30T09:54:43.9973180Z ##[start-action display=Cache pub dependencies;id=__subosito_flutter-action.__actions_cache_2]
+2026-11-30T09:54:44.2703770Z ##[group]Run actions/cache@v4
+2026-11-30T09:54:44.2704140Z with:
+2026-11-30T09:54:44.2704360Z   path: /Users/runner/.pub-cache
+2026-11-30T09:54:44.2705470Z   key: flutter-pub-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7-
+2026-11-30T09:54:44.2706470Z   restore-keys: flutter-pub-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7-
+flutter-pub-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7
+
+2026-11-30T09:54:44.2707560Z   enableCrossOsArchive: false
+2026-11-30T09:54:44.2707820Z   fail-on-cache-miss: false
+2026-11-30T09:54:44.2708050Z   lookup-only: false
+2026-11-30T09:54:44.2708330Z   save-always: false
+2026-11-30T09:54:44.2708540Z ##[endgroup]
+2026-11-30T09:54:44.3883510Z (node:1197) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T09:54:44.3885920Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T09:54:44.4744330Z Cache not found for input keys: flutter-pub-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7-, flutter-pub-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7-, flutter-pub-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7
+2026-11-30T09:54:44.4755770Z ##[end-action id=__subosito_flutter-action.__actions_cache_2;outcome=success;conclusion=success;duration_ms=478]
+2026-11-30T09:54:44.4758420Z ##[start-action display=Run setup script;id=__subosito_flutter-action.__run_3]
+2026-11-30T09:54:44.4801370Z ##[group]Run $GITHUB_ACTION_PATH/setup.sh \
+2026-11-30T09:54:44.4801750Z [36;1m$GITHUB_ACTION_PATH/setup.sh \[0m
+2026-11-30T09:54:44.4802020Z [36;1m  -n '3.50.1' \[0m
+2026-11-30T09:54:44.4802240Z [36;1m  -a 'arm64' \[0m
+2026-11-30T09:54:44.4802550Z [36;1m  -c '/Users/runner/hostedtoolcache/flutter/stable-3.50.1-arm64' \[0m
+2026-11-30T09:54:44.4802850Z [36;1m  stable[0m
+2026-11-30T09:54:44.4852700Z shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-30T09:54:44.4853020Z ##[endgroup]
+2026-11-30T09:54:45.2198170Z   % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+2026-11-30T09:54:45.2199350Z                                  Dload  Upload   Total   Spent    Left  Speed
+2026-11-30T09:54:45.2200000Z 
+2026-11-30T09:54:45.3665820Z   0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+2026-11-30T09:54:46.3127830Z   0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+2026-11-30T09:54:47.3169930Z   1 2045M    1 21.7M    0     0  19.9M      0  0:01:42  0:00:01  0:01:41 19.9M
+2026-11-30T09:54:48.3198050Z   3 2045M    3 77.2M    0     0  36.8M      0  0:00:55  0:00:02  0:00:53 36.8M
+2026-11-30T09:54:49.3128900Z   6 2045M    6  127M    0     0  41.2M      0  0:00:49  0:00:03  0:00:46 41.2M
+2026-11-30T09:54:50.3132620Z   8 2045M    8  170M    0     0  41.5M      0  0:00:49  0:00:04  0:00:45 41.5M
+2026-11-30T09:54:51.3153420Z  10 2045M   10  213M    0     0  41.9M      0  0:00:48  0:00:05  0:00:43 43.2M
+2026-11-30T09:54:52.3205950Z  12 2045M   12  261M    0     0  42.9M      0  0:00:47  0:00:06  0:00:41 48.0M
+2026-11-30T09:54:53.3155860Z  14 2045M   14  304M    0     0  42.9M      0  0:00:47  0:00:07  0:00:40 45.4M
+2026-11-30T09:54:54.3227570Z  17 2045M   17  352M    0     0  43.5M      0  0:00:46  0:00:08  0:00:38 45.0M
+2026-11-30T09:54:55.3125660Z  19 2045M   19  399M    0     0  43.8M      0  0:00:46  0:00:09  0:00:37 45.7M
+2026-11-30T09:54:56.3138440Z  22 2045M   22  453M    0     0  44.8M      0  0:00:45  0:00:10  0:00:35 47.8M
+2026-11-30T09:54:57.3152890Z  24 2045M   24  508M    0     0  45.8M      0  0:00:44  0:00:11  0:00:33 49.2M
+2026-11-30T09:54:58.3139500Z  27 2045M   27  555M    0     0  45.9M      0  0:00:44  0:00:12  0:00:32 50.1M
+2026-11-30T09:54:59.3129780Z  29 2045M   29  608M    0     0  46.4M      0  0:00:44  0:00:13  0:00:31 51.1M
+2026-11-30T09:55:00.3135240Z  32 2045M   32  660M    0     0  46.8M      0  0:00:43  0:00:14  0:00:29 52.4M
+2026-11-30T09:55:01.3133100Z  34 2045M   34  712M    0     0  47.2M      0  0:00:43  0:00:15  0:00:28 51.8M
+2026-11-30T09:55:02.3131750Z  37 2045M   37  766M    0     0  47.6M      0  0:00:42  0:00:16  0:00:26 51.6M
+2026-11-30T09:55:03.3337710Z  39 2045M   39  811M    0     0  47.5M      0  0:00:43  0:00:17  0:00:26 51.2M
+2026-11-30T09:55:04.3146280Z  42 2045M   42  862M    0     0  47.6M      0  0:00:42  0:00:18  0:00:24 50.9M
+2026-11-30T09:55:05.3134370Z  44 2045M   44  904M    0     0  47.3M      0  0:00:43  0:00:19  0:00:24 48.7M
+2026-11-30T09:55:06.3119070Z  46 2045M   46  950M    0     0  47.3M      0  0:00:43  0:00:20  0:00:23 47.6M
+2026-11-30T09:55:07.3118220Z  48 2045M   48  995M    0     0  47.1M      0  0:00:43  0:00:21  0:00:22 45.8M
+2026-11-30T09:55:08.3124080Z  51 2045M   51 1046M    0     0  47.3M      0  0:00:43  0:00:22  0:00:21 46.9M
+2026-11-30T09:55:09.3142890Z  53 2045M   53 1099M    0     0  47.5M      0  0:00:42  0:00:23  0:00:19 47.2M
+2026-11-30T09:55:10.3124860Z  56 2045M   56 1154M    0     0  47.9M      0  0:00:42  0:00:24  0:00:18 49.9M
+2026-11-30T09:55:11.3123000Z  59 2045M   59 1212M    0     0  48.3M      0  0:00:42  0:00:25  0:00:17 52.4M
+2026-11-30T09:55:12.3127970Z  62 2045M   62 1271M    0     0  48.7M      0  0:00:41  0:00:26  0:00:15 55.2M
+2026-11-30T09:55:13.3127020Z  64 2045M   64 1327M    0     0  48.9M      0  0:00:41  0:00:27  0:00:14 56.1M
+2026-11-30T09:55:14.3121560Z  67 2045M   67 1381M    0     0  49.1M      0  0:00:41  0:00:28  0:00:13 56.5M
+2026-11-30T09:55:15.3146130Z  70 2045M   70 1436M    0     0  49.3M      0  0:00:41  0:00:29  0:00:12 56.4M
+2026-11-30T09:55:16.3176410Z  73 2045M   73 1494M    0     0  49.6M      0  0:00:41  0:00:30  0:00:11 56.2M
+2026-11-30T09:55:17.3133620Z  75 2045M   75 1550M    0     0  49.8M      0  0:00:41  0:00:31  0:00:10 55.7M
+2026-11-30T09:55:18.3140280Z  78 2045M   78 1609M    0     0  50.1M      0  0:00:40  0:00:32  0:00:08 56.4M
+2026-11-30T09:55:19.3117840Z  81 2045M   81 1665M    0     0  50.3M      0  0:00:40  0:00:33  0:00:07 56.6M
+2026-11-30T09:55:20.3120310Z  83 2045M   83 1718M    0     0  50.3M      0  0:00:40  0:00:34  0:00:06 56.3M
+2026-11-30T09:55:21.3121930Z  86 2045M   86 1766M    0     0  50.3M      0  0:00:40  0:00:35  0:00:05 54.3M
+2026-11-30T09:55:22.3123730Z  89 2045M   89 1822M    0     0  50.4M      0  0:00:40  0:00:36  0:00:04 54.4M
+2026-11-30T09:55:23.3126740Z  91 2045M   91 1879M    0     0  50.6M      0  0:00:40  0:00:37  0:00:03 53.9M
+2026-11-30T09:55:24.3117790Z  94 2045M   94 1936M    0     0  50.8M      0  0:00:40  0:00:38  0:00:02 54.3M
+2026-11-30T09:55:25.2097800Z  97 2045M   97 1995M    0     0  51.0M      0  0:00:40  0:00:39  0:00:01 55.3M
+2026-11-30T09:55:25.2099140Z 100 2045M  100 2045M    0     0  51.1M      0  0:00:39  0:00:39 --:--:-- 57.1M
+2026-11-30T09:56:08.4514700Z ##[end-action id=__subosito_flutter-action.__run_3;outcome=success;conclusion=success;duration_ms=83975]
+2026-11-30T09:56:08.4644120Z ##[group]Run flutter create --platforms=ios .
+2026-11-30T09:56:08.4644770Z [36;1mflutter create --platforms=ios .[0m
+2026-11-30T09:56:08.4645100Z [36;1mbash scripts/patch_apple.sh[0m
+2026-11-30T09:56:08.4920760Z shell: /bin/bash -e {0}
+2026-11-30T09:56:08.4921110Z env:
+2026-11-30T09:56:08.4921420Z   FLUTTER_ROOT: /Users/runner/hostedtoolcache/flutter/stable-3.50.1-arm64
+2026-11-30T09:56:08.4921940Z   PUB_CACHE: /Users/runner/.pub-cache
+2026-11-30T09:56:08.4922270Z ##[endgroup]
+2026-11-30T09:56:14.9465730Z Recreating project ....
+2026-11-30T09:56:14.9948070Z   ios/Runner.xcworkspace/contents.xcworkspacedata (created)
+2026-11-30T09:56:14.9965100Z   ios/Runner.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist (created)
+2026-11-30T09:56:14.9977880Z   ios/Runner.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings (created)
+2026-11-30T09:56:14.9986350Z   ios/RunnerTests/RunnerTests.swift (created)
+2026-11-30T09:56:15.0078170Z   ios/Runner/Info.plist (created)
+2026-11-30T09:56:15.0133590Z   ios/Runner/Runner-Bridging-Header.h (created)
+2026-11-30T09:56:15.0142190Z   ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@2x.png (created)
+2026-11-30T09:56:15.0176910Z   ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md (created)
+2026-11-30T09:56:15.0192220Z   ios/Runner/Assets.xcassets/LaunchImage.imageset/Contents.json (created)
+2026-11-30T09:56:15.0216670Z   ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@3x.png (created)
+2026-11-30T09:56:15.0218220Z   ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage.png (created)
+2026-11-30T09:56:15.0224210Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@1x.png (created)
+2026-11-30T09:56:15.0247030Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@3x.png (created)
+2026-11-30T09:56:15.0262040Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@2x.png (created)
+2026-11-30T09:56:15.0280390Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png (created)
+2026-11-30T09:56:15.0295460Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-83.5x83.5@2x.png (created)
+2026-11-30T09:56:15.0398550Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png (created)
+2026-11-30T09:56:15.0432230Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@2x.png (created)
+2026-11-30T09:56:15.0446940Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@1x.png (created)
+2026-11-30T09:56:15.0448300Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@1x.png (created)
+2026-11-30T09:56:15.0449370Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json (created)
+2026-11-30T09:56:15.0451510Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@2x.png (created)
+2026-11-30T09:56:15.0452530Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@3x.png (created)
+2026-11-30T09:56:15.0453960Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@3x.png (created)
+2026-11-30T09:56:15.0455460Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@2x.png (created)
+2026-11-30T09:56:15.0460740Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@2x.png (created)
+2026-11-30T09:56:15.0468690Z   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@1x.png (created)
+2026-11-30T09:56:15.0482740Z   ios/Runner/Base.lproj/LaunchScreen.storyboard (created)
+2026-11-30T09:56:15.0497160Z   ios/Runner/Base.lproj/Main.storyboard (created)
+2026-11-30T09:56:15.0507570Z   ios/Runner/AppDelegate.swift (created)
+2026-11-30T09:56:15.0524520Z   ios/Runner/SceneDelegate.swift (created)
+2026-11-30T09:56:15.0543340Z   ios/Runner.xcodeproj/project.xcworkspace/contents.xcworkspacedata (created)
+2026-11-30T09:56:15.0558590Z   ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist (created)
+2026-11-30T09:56:15.0581550Z   ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings (created)
+2026-11-30T09:56:15.0606680Z   ios/Runner.xcodeproj/project.pbxproj (created)
+2026-11-30T09:56:15.0753220Z   ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme (created)
+2026-11-30T09:56:15.0766640Z   ios/Flutter/Debug.xcconfig (created)
+2026-11-30T09:56:15.0780180Z   ios/Flutter/Release.xcconfig (created)
+2026-11-30T09:56:15.0788430Z   ios/Flutter/AppFrameworkInfo.plist (created)
+2026-11-30T09:56:15.0792860Z   ios/.gitignore (created)
+2026-11-30T09:56:15.0818640Z   billing_app.iml (created)
+2026-11-30T09:56:15.0825130Z   README.md (created)
+2026-11-30T09:56:15.0851740Z   .idea/runConfigurations/main_dart.xml (created)
+2026-11-30T09:56:15.0860980Z   .idea/libraries/Dart_SDK.xml (created)
+2026-11-30T09:56:15.0877790Z   .idea/libraries/KotlinJavaRuntime.xml (created)
+2026-11-30T09:56:15.0890870Z   .idea/modules.xml (created)
+2026-11-30T09:56:15.0901770Z   .idea/workspace.xml (created)
+2026-11-30T09:56:18.8725560Z Got dependencies.
+2026-11-30T09:56:18.9365220Z Upgrading analysis_options.yaml to exclude build and platform directories.
+2026-11-30T09:56:20.0958050Z Wrote 47 files.
+2026-11-30T09:56:20.0961970Z 
+2026-11-30T09:56:20.0962590Z All done!
+2026-11-30T09:56:20.0970660Z You can find general documentation for Flutter at: https://docs.flutter.dev/
+2026-11-30T09:56:20.0971970Z Detailed API documentation is available at: https://api.flutter.dev/
+2026-11-30T09:56:20.0973230Z If you prefer video documentation, consider: https://www.youtube.com/c/flutterdev
+2026-11-30T09:56:20.0974330Z 
+2026-11-30T09:56:20.0975960Z In order to run your application, type:
+2026-11-30T09:56:20.0976700Z 
+2026-11-30T09:56:20.0977050Z   $ flutter run
+2026-11-30T09:56:20.0977570Z 
+2026-11-30T09:56:20.0978220Z Your application code is in ./lib/main.dart.
+2026-11-30T09:56:20.0980760Z 
+2026-11-30T09:56:20.1157250Z Applying Apple (iOS Info.plist & macOS Entitlements) patches...
+2026-11-30T09:56:20.1158920Z Patching ios/Runner/Info.plist with LSApplicationQueriesSchemes, file sharing, and photo library usage...
+2026-11-30T09:56:20.3632250Z Apple platform patches applied successfully.
+2026-11-30T09:56:20.3711660Z ##[group]Run flutter pub get
+2026-11-30T09:56:20.3712230Z [36;1mflutter pub get[0m
+2026-11-30T09:56:20.3823520Z shell: /bin/bash -e {0}
+2026-11-30T09:56:20.3824020Z env:
+2026-11-30T09:56:20.3825550Z   FLUTTER_ROOT: /Users/runner/hostedtoolcache/flutter/stable-3.50.1-arm64
+2026-11-30T09:56:20.3826440Z   PUB_CACHE: /Users/runner/.pub-cache
+2026-11-30T09:56:20.3827200Z ##[endgroup]
+2026-11-30T09:56:21.2647100Z Resolving dependencies...
+2026-11-30T09:56:21.4560070Z Downloading packages...
+2026-11-30T09:56:21.4740240Z   cross_file 0.3.5+5 (0.4.0 available)
+2026-11-30T09:56:21.4743180Z   file_picker 8.3.7 (13.4.1 available)
+2026-11-30T09:56:21.4745950Z   flutter_lints 4.0.0 (6.0.0 available)
+2026-11-30T09:56:21.4746800Z   flutter_riverpod 2.6.1 (3.5.0 available)
+2026-11-30T09:56:21.4747150Z   intl 0.19.0 (0.20.3 available)
+2026-11-30T09:56:21.4747530Z   lints 4.0.0 (6.1.0 available)
+2026-11-30T09:56:21.4748040Z   material_color_utilities 0.13.0 (0.13.1 available)
+2026-11-30T09:56:21.4748600Z   qr 3.0.3 (4.0.1 available)
+2026-11-30T09:56:21.4749000Z   riverpod 2.6.1 (3.5.0 available)
+2026-11-30T09:56:21.4749380Z   sqlite3 2.9.4 (3.9.2 available)
+2026-11-30T09:56:21.4749910Z   sqlite3_flutter_libs 0.5.42 (0.6.0+eol available)
+2026-11-30T09:56:21.4750280Z   test_api 0.7.14 (0.7.15 available)
+2026-11-30T09:56:21.4750710Z   vector_math 2.4.3 (2.4.4 available)
+2026-11-30T09:56:21.4751480Z   win32 5.15.0 (6.4.0 available)
+2026-11-30T09:56:21.4752210Z Got dependencies!
+2026-11-30T09:56:21.4752780Z 14 packages have newer versions incompatible with dependency constraints.
+2026-11-30T09:56:21.4753310Z Try `flutter pub outdated` for more information.
+2026-11-30T09:56:21.9666780Z ##[group]Run flutter analyze --no-pub
+2026-11-30T09:56:21.9668740Z [36;1mflutter analyze --no-pub[0m
+2026-11-30T09:56:21.9745570Z shell: /bin/bash -e {0}
+2026-11-30T09:56:21.9746250Z env:
+2026-11-30T09:56:21.9747190Z   FLUTTER_ROOT: /Users/runner/hostedtoolcache/flutter/stable-3.50.1-arm64
+2026-11-30T09:56:21.9748290Z   PUB_CACHE: /Users/runner/.pub-cache
+2026-11-30T09:56:21.9748850Z ##[endgroup]
+2026-11-30T09:56:37.4680850Z Analyzing ROK...                                                
+2026-11-30T09:56:37.4756400Z No issues found! (ran in 14.1s)
+2026-11-30T09:56:37.5455900Z ##[group]Run flutter test --no-pub --reporter expanded --timeout 90s
+2026-11-30T09:56:37.5458620Z [36;1mflutter test --no-pub --reporter expanded --timeout 90s[0m
+2026-11-30T09:56:37.5604390Z shell: /bin/bash -e {0}
+2026-11-30T09:56:37.5604670Z env:
+2026-11-30T09:56:37.5605180Z   FLUTTER_ROOT: /Users/runner/hostedtoolcache/flutter/stable-3.50.1-arm64
+2026-11-30T09:56:37.5607790Z   PUB_CACHE: /Users/runner/.pub-cache
+2026-11-30T09:56:37.5609220Z ##[endgroup]
+2026-11-30T09:56:56.7063420Z 00:00 +0: loading /Users/runner/work/ROK/ROK/test/widget_test.dart
+2026-11-30T09:57:14.0395870Z 00:00 +0: /Users/runner/work/ROK/ROK/test/widget_test.dart: DatabaseBootstrapApp renders explicit disk-error retry UI without silent in-memory fallback
+2026-11-30T09:57:14.9804870Z 00:00 +1: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix BillingDesktopApp (compact_320x568, light, 2.0x textScale) renders Dashboard, Sales, Expenses, Settings with zero layout errors
+2026-11-30T09:57:17.3602910Z 00:03 +2: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix BillingDesktopApp (compact_320x568, dark, 2.0x textScale) renders Dashboard, Sales, Expenses, Settings with zero layout errors
+2026-11-30T09:57:18.2229180Z 00:04 +3: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix BillingDesktopApp (desktop_1280x800, light, 2.0x textScale) renders Dashboard, Sales, Expenses, Settings with zero layout errors
+2026-11-30T09:57:18.9505710Z 00:04 +4: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix BillingDesktopApp (desktop_1280x800, dark, 2.0x textScale) renders Dashboard, Sales, Expenses, Settings with zero layout errors
+2026-11-30T09:57:19.4694080Z 00:05 +5: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ClientStatementDialog (compact_320x568, light, 2.0x textScale) renders with zero overflow errors
+2026-11-30T09:57:19.5332300Z 00:05 +6: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ClientStatementDialog (compact_320x568, dark, 2.0x textScale) renders with zero overflow errors
+2026-11-30T09:57:19.5787970Z 00:05 +7: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ClientStatementDialog (landscape_568x320, light, 2.0x textScale) renders with zero overflow errors
+2026-11-30T09:57:19.6195180Z 00:05 +8: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ClientStatementDialog (landscape_568x320, dark, 2.0x textScale) renders with zero overflow errors
+2026-11-30T09:57:19.6753610Z 00:05 +9: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ClientStatementDialog (desktop_1280x800, light, 2.0x textScale) renders with zero overflow errors
+2026-11-30T09:57:19.7307200Z 00:05 +10: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ClientStatementDialog (desktop_1280x800, dark, 2.0x textScale) renders with zero overflow errors
+2026-11-30T09:57:19.7811640Z 00:05 +11: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ExpensesTab, ClientsTab, ItemsCatalogTab, OfflineEstimatesList, RecordPaymentDialog, BusinessProfileDialog (compact_320x568, light, 2.0x textScale) render with zero overflow errors
+2026-11-30T09:57:20.3672400Z 00:06 +12: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ExpensesTab, ClientsTab, ItemsCatalogTab, OfflineEstimatesList, RecordPaymentDialog, BusinessProfileDialog (compact_320x568, dark, 2.0x textScale) render with zero overflow errors
+2026-11-30T09:57:20.8459820Z 00:06 +13: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ExpensesTab, ClientsTab, ItemsCatalogTab, OfflineEstimatesList, RecordPaymentDialog, BusinessProfileDialog (desktop_1280x800, light, 2.0x textScale) render with zero overflow errors
+2026-11-30T09:57:21.5932400Z 00:07 +14: /Users/runner/work/ROK/ROK/test/widget_test.dart: Responsive & 2.0x TextScaler Zero-Overflow Matrix ExpensesTab, ClientsTab, ItemsCatalogTab, OfflineEstimatesList, RecordPaymentDialog, BusinessProfileDialog (desktop_1280x800, dark, 2.0x textScale) render with zero overflow errors
+2026-11-30T09:57:22.0913060Z 00:08 +15: /Users/runner/work/ROK/ROK/test/widget_test.dart: InvoiceEditorScreen deleting middle line item preserves exact remaining row descriptions and prices
+2026-11-30T09:57:23.2443450Z 00:09 +16: /Users/runner/work/ROK/ROK/test/widget_test.dart: OfflineInvoicesList expanded breakdown displays discount and regional CGST/SGST tax split lines cleanly
+2026-11-30T09:57:23.3493150Z 00:09 +17: /Users/runner/work/ROK/ROK/test/widget_test.dart: InvoiceEditorScreen blocks silent minor-unit copy for cross-currency JPY preset into USD document and requires conversion
+2026-11-30T09:57:23.7383180Z 00:09 +18: /Users/runner/work/ROK/ROK/test/widget_test.dart: InvoiceEditorScreen renders VND, CLP, and unknown legacy currency codes without DropdownButtonFormField crash
+2026-11-30T09:57:24.2355290Z 00:10 +19: /Users/runner/work/ROK/ROK/test/widget_test.dart: InvoiceEditorScreen blocks saving when a priced row has a blank description
+2026-11-30T09:57:24.7103740Z 00:10 +20: /Users/runner/work/ROK/ROK/test/widget_test.dart: Narrow desktop (960x720) BillingDesktopApp Sales ledger falls back to compact menu with zero overflow
+2026-11-30T09:57:24.8561320Z 00:10 +21: /Users/runner/work/ROK/ROK/test/widget_test.dart: ExpensesTab edit dialog exposes Remove button for existing receipt and clears receipt on update
+2026-11-30T09:57:25.1602170Z 00:11 +22: loading /Users/runner/work/ROK/ROK/test/financial_math_test.dart
+2026-11-30T09:57:27.8357470Z 00:13 +22: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 1: MoneyUtils & Integer Cents Math parsePriceToCents converts string prices into exact integer cents without float imprecision
+2026-11-30T09:57:27.8610670Z 00:13 +23: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 1: MoneyUtils & Integer Cents Math USD 2-decimal parsing and formatting ($15.50 -> 1550 -> "$15.50")
+2026-11-30T09:57:27.8664060Z 00:13 +24: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 1: MoneyUtils & Integer Cents Math JPY 0-decimal parsing and formatting (¥50000 -> 50000 -> "¥50,000")
+2026-11-30T09:57:27.8675390Z 00:13 +25: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 1: MoneyUtils & Integer Cents Math JPY 0-decimal 10% tax calculation (¥50,000 subtotal @ 10% tax yields exactly ¥5,000 tax)
+2026-11-30T09:57:27.8710340Z 00:13 +26: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 1: MoneyUtils & Integer Cents Math calculateTaxCents applies strict round-half-up integer arithmetic
+2026-11-30T09:57:27.8741610Z 00:13 +27: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 1: MoneyUtils & Integer Cents Math calculateDiscountCents clamps flat discounts to subtotal
+2026-11-30T09:57:27.8760850Z 00:13 +28: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 2: Tax Compliance & International Rules Indian Intra-state CGST + SGST 50/50 split math
+2026-11-30T09:57:27.8774700Z 00:13 +29: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 2: Tax Compliance & International Rules Indian Inter-state IGST calculation
+2026-11-30T09:57:27.8793880Z 00:13 +30: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 2: Tax Compliance & International Rules Export under LUT zero-rating and mandatory statutory notice text
+2026-11-30T09:57:27.8816250Z 00:13 +31: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 2: Tax Compliance & International Rules EU B2B Reverse Charge zero-rating with VAT note
+2026-11-30T09:57:27.8834340Z 00:13 +32: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 3: Database Sequence, Foreign Keys & Disaster Recovery Dynamic sequence offset extraction using prefix.length + 1
+2026-11-30T09:57:27.8870190Z 00:13 +33: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 3: Database Sequence, Foreign Keys & Disaster Recovery Pre-flight backup schema validation throws FormatException on invalid payload
+2026-11-30T09:57:27.8996660Z 00:13 +34: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 3: Database Sequence, Foreign Keys & Disaster Recovery Client deletion is guarded when linked invoices or estimates exist
+2026-11-30T09:57:27.9017380Z 00:13 +35: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 3: Database Sequence, Foreign Keys & Disaster Recovery Void invoices are excluded from client statement of account calculations
+2026-11-30T09:57:27.9038320Z 00:13 +36: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 4: Dynamic Settlement QR & Draft Invoices generateDynamicQrPayload creates valid UPI URL with amount and invoice ref
+2026-11-30T09:57:27.9064210Z 00:13 +37: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 4: Dynamic Settlement QR & Draft Invoices generateDynamicQrPayload formats zero-decimal currencies without fractional cents
+2026-11-30T09:57:27.9082680Z 00:13 +38: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 4: Dynamic Settlement QR & Draft Invoices Draft invoice record returns isDraft true and isOverdue false
+2026-11-30T09:57:27.9108870Z 00:13 +39: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 5: P0-A Decimal, Tax Portion & Sequence Safety formatDecimalUnits preserves 0-decimal minor units without /100 division
+2026-11-30T09:57:27.9122480Z 00:13 +40: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 5: P0-A Decimal, Tax Portion & Sequence Safety calculateCollectedTaxPortion applies round-half-up integer division on partial payments
+2026-11-30T09:57:27.9137160Z 00:13 +41: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 5: P0-A Decimal, Tax Portion & Sequence Safety extractSequenceNumber ignores DRAFT- & prefixes and getNextSequentialDocNumber avoids gaps
+2026-11-30T09:57:27.9168390Z 00:13 +42: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 6: P0-B Backup Allowlist, CSV Export & Offline Multi-Page PDF BackupService.sanitizeRowForTable keeps allowlisted columns and strips unknown/malicious keys
+2026-11-30T09:57:27.9232500Z 00:13 +43: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 6: P0-B Backup Allowlist, CSV Export & Offline Multi-Page PDF BackupService.validateBackupMap rejects malformed table types
+2026-11-30T09:57:27.9266300Z 00:13 +44: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 6: P0-B Backup Allowlist, CSV Export & Offline Multi-Page PDF CsvExportService excludes DRAFT invoices and formats 0-decimal JPY cleanly
+2026-11-30T09:57:27.9323700Z 00:13 +45: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 6: P0-B Backup Allowlist, CSV Export & Offline Multi-Page PDF InvoicePdfService generates offline MultiPage PDF for 45 line items without network access
+2026-11-30T09:57:28.3629630Z 00:14 +46: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 7: P1-A Telephony, OS Intents & Payment Reminder Builders normalizePhoneForUri preserves E.164 plus and strips formatting characters
+2026-11-30T09:57:28.3735050Z 00:14 +47: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 7: P1-A Telephony, OS Intents & Payment Reminder Builders buildWhatsAppDigits removes plus prefix cleanly for wa.me links
+2026-11-30T09:57:28.3832380Z 00:14 +48: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 7: P1-A Telephony, OS Intents & Payment Reminder Builders buildTelUri, buildSmsUri, buildWhatsAppUri, and buildMailtoUri handle valid and empty contacts
+2026-11-30T09:57:28.3935290Z 00:14 +49: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 7: P1-A Telephony, OS Intents & Payment Reminder Builders buildPaymentReminderMessage formats 0-decimal JPY without fractional cents
+2026-11-30T09:57:28.4035850Z 00:14 +50: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 8: P2 Regional Tax Compliance Engine India Intra-State CGST/SGST splits odd minor units cleanly without float error
+2026-11-30T09:57:28.4138040Z 00:14 +51: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 8: P2 Regional Tax Compliance Engine India Inter-State IGST and Export under LUT (Rule 96A) compute exact tax & notice
+2026-11-30T09:57:28.4241190Z 00:14 +52: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 8: P2 Regional Tax Compliance Engine EU/UK Reverse Charge zero-rates tax and includes Article 196 Directive notice
+2026-11-30T09:57:28.4344870Z 00:14 +53: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 8: P2 Regional Tax Compliance Engine Canada Dual Tax (GST + PST) preserves integer minor units across 2-decimal and 0-decimal JPY
+2026-11-30T09:57:28.4447580Z 00:14 +54: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 8: P2 Regional Tax Compliance Engine Gulf VAT displays Supplier/Client TRN & US Tax-Exempt enforces 0% with Exemption ID
+2026-11-30T09:57:28.4548420Z 00:14 +55: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 9: Task 2 3-Decimal Currencies, Parser Hardening & Pure Integer Formatting getCurrencyDecimals supports 3-decimal currencies (KWD, BHD, OMR, JOD, TND)
+2026-11-30T09:57:28.4559550Z 00:14 +56: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 9: Task 2 3-Decimal Currencies, Parser Hardening & Pure Integer Formatting 3-decimal currency parsing, pure integer formatting & dynamic QR generation
+2026-11-30T09:57:28.4565700Z 00:14 +57: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 9: Task 2 3-Decimal Currencies, Parser Hardening & Pure Integer Formatting parsePriceToUnits rejects negative inputs cleanly and applies round-half-up on extra decimals
+2026-11-30T09:57:28.4567740Z 00:14 +58: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 9: Task 2 3-Decimal Currencies, Parser Hardening & Pure Integer Formatting formatMoney and formatDecimalUnits format negative integers deterministically without float division
+2026-11-30T09:57:28.4569310Z 00:14 +59: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 10: Task 3 Mixed-Currency Dashboard & Client Rollup Aggregation computeDashboardCashFlow aggregates USD + INR + JPY + KWD cleanly per currencyCode
+2026-11-30T09:57:28.4570880Z 00:14 +60: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 10: Task 3 Mixed-Currency Dashboard & Client Rollup Aggregation computeClientRollup groups mixed currencies & handles all-zero emptyFallback
+2026-11-30T09:57:28.4573950Z 00:14 +61: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 11: Task 4 Date Filter, ISO Validation, UUID v4 & Sequence minNext matchesDateFilter handles All Time, This Month, and This Quarter across boundaries
+2026-11-30T09:57:28.4582510Z 00:14 +62: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 11: Task 4 Date Filter, ISO Validation, UUID v4 & Sequence minNext isValidIsoCalendarDate strictly validates YYYY-MM-DD calendar dates
+2026-11-30T09:57:28.4586520Z 00:14 +63: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 11: Task 4 Date Filter, ISO Validation, UUID v4 & Sequence minNext generateUniqueId produces collision-free RFC-4122 UUID v4 strings & minNext aligns numbering
+2026-11-30T09:57:28.4601590Z 00:14 +64: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 11: Task 5 Cross-OS Telephony Delimiter, WhatsApp Validation & Desktop Fallback buildSmsUri handles Android (?) vs iOS (&) body delimiter quirks
+2026-11-30T09:57:28.4603870Z 00:14 +65: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 11: Task 5 Cross-OS Telephony Delimiter, WhatsApp Validation & Desktop Fallback validateWhatsAppPhone detects missing country codes and leading trunk zeros
+2026-11-30T09:57:28.4609630Z 00:14 +66: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 11: Task 5 Cross-OS Telephony Delimiter, WhatsApp Validation & Desktop Fallback getDesktopTelephonyFallbackNote gives clear desktop fallback copy
+2026-11-30T09:57:28.4612760Z 00:14 +67: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 12: Task 6 SAF Attachment Byte, Header & Size Validation validateUploadedFileBytes validates PNG/JPEG/WEBP/PDF signatures and rejects corrupt or oversized files
+2026-11-30T09:57:28.5065650Z 00:14 +68: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 13: Task 7 Sync Columns Allowlist, Backup Hardening & CSV Security BackupService.allowedTableColumns includes sync columns updated_at and deleted_at across all 9 tables
+2026-11-30T09:57:28.5171130Z 00:14 +69: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 13: Task 7 Sync Columns Allowlist, Backup Hardening & CSV Security BackupService.validateBackupMap validates NOT NULL fields and column value types cleanly
+2026-11-30T09:57:28.5277510Z 00:14 +70: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 13: Task 7 Sync Columns Allowlist, Backup Hardening & CSV Security CsvExportService neutralizes formula-injection prefixes and uses ISO currencyCode
+2026-11-30T09:57:28.5379710Z 00:14 +71: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 14: Task 8 Dark Mode Contrast, Accent Presets & Theme Persistence AppSemanticColors preserves WCAG AA text contrast across light and dark modes
+2026-11-30T09:57:28.5482780Z 00:14 +72: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 14: Task 8 Dark Mode Contrast, Accent Presets & Theme Persistence AppTheme storage helpers and preset accent color resolution match design palette
+2026-11-30T09:57:28.5954700Z 00:14 +73: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 14: Task 8 Dark Mode Contrast, Accent Presets & Theme Persistence ThemeModeNotifier and AccentColorNotifier cycle and resolve valid states safely
+2026-11-30T09:57:28.6016860Z 00:14 +74: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 14: Task 8 Dark Mode Contrast, Accent Presets & Theme Persistence BackupService allows and validates theme_mode and accent_color on business_profile
+2026-11-30T09:57:28.6057690Z 00:14 +75: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 15: Task 9 PDF Multi-Page Repeating Headers & Image Downsampling InvoicePdfService.downsampleImageBytes leaves small payloads unchanged and falls back safely on invalid bytes
+2026-11-30T09:57:28.6158710Z 00:14 +76: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 15: Task 9 PDF Multi-Page Repeating Headers & Image Downsampling InvoicePdfService generates MultiPage Estimate, Statement, and VOID Invoice PDFs cleanly
+2026-11-30T09:57:28.8475120Z 00:14 +77: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 16: Task 11 WEBP PDF Image Guard & Line-Item Row Key Integrity downsampleImageBytes never returns raw WEBP bytes and tryBuildMemoryImage guards malformed images
+2026-11-30T09:57:28.9382360Z 00:14 +78: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 16: Task 11 WEBP PDF Image Guard & Line-Item Row Key Integrity LineItemEntry assigns unique IDs and removeLineItemAt preserves sibling identities on middle-row deletion
+2026-11-30T09:57:28.9499420Z 00:14 +79: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 17: Task 12 Cross-Stack Backup Compatibility & Desktop Save Extensions BackupService.normalizeBackupPayloadForFlutter converts React Web JSON into validated Flutter SQLite tables
+2026-11-30T09:57:28.9502460Z 00:14 +80: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 17: Task 12 Cross-Stack Backup Compatibility & Desktop Save Extensions ExportFileHelper.ensureDesktopExtension appends omitted extensions cleanly
+2026-11-30T09:57:28.9506950Z 00:14 +81: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 18: Task 13 Soft-Delete Tombstones, Deleted Filtering & Isolate Backup Round-Trip Providers filter deleted_at IS NULL, cascade soft-deletes atomically, and isolate backup preserves tombstones
+2026-11-30T09:57:29.0483660Z 00:15 +82: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 19: Currency Tagging on Expenses/SavedItems & Locale-Independent Digit Grouping formatIntegerGrouped & formatMoney apply Indian lakhs/crores for INR without Intl
+2026-11-30T09:57:29.0619660Z 00:15 +83: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 19: Currency Tagging on Expenses/SavedItems & Locale-Independent Digit Grouping currencySymbolForCode and resolveEffectiveCurrency resolve stored codes accurately
+2026-11-30T09:57:29.0723930Z 00:15 +84: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 19: Currency Tagging on Expenses/SavedItems & Locale-Independent Digit Grouping computeDashboardCashFlow isolates multi-currency expenses (USD + JPY + KWD)
+2026-11-30T09:57:29.0828240Z 00:15 +85: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 19: Currency Tagging on Expenses/SavedItems & Locale-Independent Digit Grouping SQLite ExpensesNotifier & SavedItemsNotifier capture and preserve currency across profile switches, CSV export, and backups
+2026-11-30T09:57:29.0932610Z 00:15 +86: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 20: Business Profile Numbering Prefixes, Sequence Sync & Dynamic QR Payloads BusinessProfileNotifier persists/validates prefixes, nextInvoiceNumber, paymentQrPayload and preserves omitted fields
+2026-11-30T09:57:29.1037120Z 00:15 +87: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 20: Business Profile Numbering Prefixes, Sequence Sync & Dynamic QR Payloads InvoicesNotifier & EstimatesNotifier honor custom prefixes, skip DRAFTs/keep VOID gaps, and sync businessProfileProvider
+2026-11-30T09:57:29.1346310Z 00:15 +88: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 20: Business Profile Numbering Prefixes, Sequence Sync & Dynamic QR Payloads generateDynamicQrPayload builds UPI & payment URL QR payloads with currency decimals
+2026-11-30T09:57:29.1451440Z 00:15 +89: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 21: OEM Telephony Fallback, Empty-Email Mailto Guard, PDF RTL & Script Diagnostics buildSmsFallbackUri generates smsto: fallback URIs and rejects empty phones
+2026-11-30T09:57:29.1560270Z 00:15 +90: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 21: OEM Telephony Fallback, Empty-Email Mailto Guard, PDF RTL & Script Diagnostics buildSmsUri uses &body= when Apple iOS/macOS flag is enabled
+2026-11-30T09:57:29.1681670Z 00:15 +91: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 21: OEM Telephony Fallback, Empty-Email Mailto Guard, PDF RTL & Script Diagnostics buildMailtoUri omits dangling empty queries and handles empty recipient cleanly
+2026-11-30T09:57:29.1791430Z 00:15 +92: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 21: OEM Telephony Fallback, Empty-Email Mailto Guard, PDF RTL & Script Diagnostics containsRtlCharacters detects Arabic and Hebrew blocks while ignoring Latin and currency symbols
+2026-11-30T09:57:29.1896430Z 00:15 +93: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 21: OEM Telephony Fallback, Empty-Email Mailto Guard, PDF RTL & Script Diagnostics InvoicePdfService.diagnoseUnsupportedPdfScripts warns honestly on CJK/Indic/Arabic and passes Latin/EUR/INR
+2026-11-30T09:57:29.2002100Z 00:15 +94: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 21: OEM Telephony Fallback, Empty-Email Mailto Guard, PDF RTL & Script Diagnostics InvoicePdfService.generateInvoicePdf renders GCC/Arabic RTL invoice cleanly without errors
+2026-11-30T09:57:29.3057990Z 00:15 +95: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 18: P0 Hardening — DB Migration, Cross-Currency Presets & Lazy Receipts migrateLegacyDatabaseFile safely checkpoints and migrates legacy SQLite DB once without overwriting target
+2026-11-30T09:57:29.3779180Z 00:15 +96: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 18: P0 Hardening — DB Migration, Cross-Currency Presets & Lazy Receipts checkCatalogPresetCurrency detects currency mismatches across 0, 2, and 3 decimal currencies
+2026-11-30T09:57:29.3821070Z 00:15 +97: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 18: P0 Hardening — DB Migration, Cross-Currency Presets & Lazy Receipts ExpensesNotifier omits large base64 blobs from state while preserving lazy fetch, update preservation, and BackupService export
+2026-11-30T09:57:29.3933310Z 00:15 +98: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 22: P1 Hardening — PDF Estimate Parity, Statement ColumnWidths & SQLite Busy Timeout initializeLocalSchema configures PRAGMA busy_timeout = 5000
+2026-11-30T09:57:29.3975610Z 00:15 +99: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 22: P1 Hardening — PDF Estimate Parity, Statement ColumnWidths & SQLite Busy Timeout InvoicePdfService.generateEstimatePdf & buildEstimatePrintableHtml include phone, address, and line SAC/HSN
+2026-11-30T09:57:29.4413210Z 00:15 +100: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 22: P1 Hardening — PDF Estimate Parity, Statement ColumnWidths & SQLite Busy Timeout InvoicePdfService.generateStatementPdf renders fixed-width table with long invoice numbers cleanly
+2026-11-30T09:57:29.4563500Z 00:15 +101: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 23: P2 Currency Centralization (VND/CLP) & DRAFT/VOID PDF Rules supportedCurrencies includes all 17 presets including VND and CLP and matches decimal/symbol helpers
+2026-11-30T09:57:29.4603730Z 00:15 +102: /Users/runner/work/ROK/ROK/test/financial_math_test.dart: Group 23: P2 Currency Centralization (VND/CLP) & DRAFT/VOID PDF Rules InvoicePdfService.generateInvoicePdf renders DRAFT and VOID invoices cleanly even with paymentQrPayload configured
+2026-11-30T09:57:29.5153450Z 00:15 +103: All tests passed!
+2026-11-30T09:57:29.6356580Z ##[group]Run KEYCHAIN_PATH="$RUNNER_TEMP/ios-build.keychain-db"
+2026-11-30T09:57:29.6367470Z [36;1mKEYCHAIN_PATH="$RUNNER_TEMP/ios-build.keychain-db"[0m
+2026-11-30T09:57:29.6368090Z [36;1mP12_PATH="$RUNNER_TEMP/ios_cert.p12"[0m
+2026-11-30T09:57:29.6368480Z [36;1mPROFILE_PATH="$RUNNER_TEMP/ios_profile.mobileprovision"[0m
+2026-11-30T09:57:29.6368920Z [36;1mINSTALLED_PROFILE=""[0m
+2026-11-30T09:57:29.6369170Z [36;1mcleanup() {[0m
+2026-11-30T09:57:29.6369600Z [36;1m  rm -f "$P12_PATH" "$PROFILE_PATH" "$INSTALLED_PROFILE" ios/ExportOptions.plist[0m
+2026-11-30T09:57:29.6370180Z [36;1m  security delete-keychain "$KEYCHAIN_PATH" >/dev/null 2>&1 || true[0m
+2026-11-30T09:57:29.6370600Z [36;1m}[0m
+2026-11-30T09:57:29.6371000Z [36;1mtrap cleanup EXIT[0m
+2026-11-30T09:57:29.6371240Z [36;1m[0m
+2026-11-30T09:57:29.6371900Z [36;1mif [ -n "$IOS_CERTIFICATE_P12" ] && [ -n "$IOS_CERTIFICATE_PASSWORD" ] && [ -n "$IOS_PROVISIONING_PROFILE" ] && [ -n "$IOS_DEVELOPMENT_TEAM" ]; then[0m
+2026-11-30T09:57:29.6447700Z [36;1m  echo "Configuring iOS distribution signing for signed .ipa export..."[0m
+2026-11-30T09:57:29.6448380Z [36;1m  echo "$IOS_CERTIFICATE_P12" | base64 --decode > "$P12_PATH"[0m
+2026-11-30T09:57:29.6448960Z [36;1m  echo "$IOS_PROVISIONING_PROFILE" | base64 --decode > "$PROFILE_PATH"[0m
+2026-11-30T09:57:29.6449360Z [36;1m[0m
+2026-11-30T09:57:29.6449800Z [36;1m  KEYCHAIN_PASS=$(uuidgen)[0m
+2026-11-30T09:57:29.6452620Z [36;1m  security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"[0m
+2026-11-30T09:57:29.6453250Z [36;1m  security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"[0m
+2026-11-30T09:57:29.6453790Z [36;1m  security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"[0m
+2026-11-30T09:57:29.6454360Z [36;1m  security import "$P12_PATH" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"[0m
+2026-11-30T09:57:29.6454910Z [36;1m  security list-keychain -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')[0m
+2026-11-30T09:57:29.6455450Z [36;1m  security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"[0m
+2026-11-30T09:57:29.6455820Z [36;1m[0m
+2026-11-30T09:57:29.6456160Z [36;1m  PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")[0m
+2026-11-30T09:57:29.6456740Z [36;1m  PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print Name" /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")[0m
+2026-11-30T09:57:29.6457560Z [36;1m  BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print Entitlements:application-identifier" /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")" | sed "s/^$IOS_DEVELOPMENT_TEAM\.//")[0m
+2026-11-30T09:57:29.6458310Z [36;1m  mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"[0m
+2026-11-30T09:57:29.6458880Z [36;1m  INSTALLED_PROFILE="$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"[0m
+2026-11-30T09:57:29.6459460Z [36;1m  cp "$PROFILE_PATH" "$INSTALLED_PROFILE"[0m
+2026-11-30T09:57:29.6459740Z [36;1m[0m
+2026-11-30T09:57:29.6459990Z [36;1m  EXPORT_METHOD="${IOS_EXPORT_METHOD:-app-store}"[0m
+2026-11-30T09:57:29.6460260Z [36;1m  cat << EOF > ios/ExportOptions.plist[0m
+2026-11-30T09:57:29.6460560Z [36;1m<?xml version="1.0" encoding="UTF-8"?>[0m
+2026-11-30T09:57:29.6461340Z [36;1m<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">[0m
+2026-11-30T09:57:29.6461790Z [36;1m<plist version="1.0">[0m
+2026-11-30T09:57:29.6462030Z [36;1m<dict>[0m
+2026-11-30T09:57:29.6462180Z [36;1m  <key>method</key>[0m
+2026-11-30T09:57:29.6462370Z [36;1m  <string>$EXPORT_METHOD</string>[0m
+2026-11-30T09:57:29.6462580Z [36;1m  <key>teamID</key>[0m
+2026-11-30T09:57:29.6463590Z [36;1m  <string>$IOS_DEVELOPMENT_TEAM</string>[0m
+2026-11-30T09:57:29.6463980Z [36;1m  <key>signingStyle</key>[0m
+2026-11-30T09:57:29.6464280Z [36;1m  <string>manual</string>[0m
+2026-11-30T09:57:29.6464900Z [36;1m  <key>provisioningProfiles</key>[0m
+2026-11-30T09:57:29.6465110Z [36;1m  <dict>[0m
+2026-11-30T09:57:29.6465380Z [36;1m    <key>$BUNDLE_ID</key>[0m
+2026-11-30T09:57:29.6465660Z [36;1m    <string>$PROFILE_NAME</string>[0m
+2026-11-30T09:57:29.6466050Z [36;1m  </dict>[0m
+2026-11-30T09:57:29.6466230Z [36;1m</dict>[0m
+2026-11-30T09:57:29.6466490Z [36;1m</plist>[0m
+2026-11-30T09:57:29.6466680Z [36;1mEOF[0m
+2026-11-30T09:57:29.6466870Z [36;1m[0m
+2026-11-30T09:57:29.6467190Z [36;1m  flutter build ipa --release --export-options-plist=ios/ExportOptions.plist[0m
+2026-11-30T09:57:29.6467600Z [36;1melif [ -n "$IOS_DEVELOPMENT_TEAM" ]; then[0m
+2026-11-30T09:57:29.6468020Z [36;1m  echo "Building iOS Release for device (--no-codesign; no signing certs configured)..."[0m
+2026-11-30T09:57:29.6468470Z [36;1m  flutter build ios --release --no-codesign[0m
+2026-11-30T09:57:29.6469330Z [36;1m  ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app billing_app_ios_unsigned.zip[0m
+2026-11-30T09:57:29.6473110Z [36;1melse[0m
+2026-11-30T09:57:29.6473520Z [36;1m  echo "No Development Team secret found; compiling iOS Simulator build (no codesigning required)..."[0m
+2026-11-30T09:57:29.6474010Z [36;1m  flutter build ios --simulator[0m
+2026-11-30T09:57:29.6474490Z [36;1m  ditto -c -k --sequesterRsrc --keepParent build/ios/iphonesimulator/Runner.app billing_app_ios_unsigned.zip[0m
+2026-11-30T09:57:29.6475020Z [36;1mfi[0m
+2026-11-30T09:57:29.6807660Z shell: /bin/bash -e {0}
+2026-11-30T09:57:29.6807930Z env:
+2026-11-30T09:57:29.6808320Z   FLUTTER_ROOT: /Users/runner/hostedtoolcache/flutter/stable-3.50.1-arm64
+2026-11-30T09:57:29.6808630Z   PUB_CACHE: /Users/runner/.pub-cache
+2026-11-30T09:57:29.6808870Z   IOS_CERTIFICATE_P12: 
+2026-11-30T09:57:29.6809090Z   IOS_CERTIFICATE_PASSWORD: 
+2026-11-30T09:57:29.6809390Z   IOS_PROVISIONING_PROFILE: 
+2026-11-30T09:57:29.6809650Z   IOS_DEVELOPMENT_TEAM: 
+2026-11-30T09:57:29.6809850Z   IOS_EXPORT_METHOD: 
+2026-11-30T09:57:29.6810070Z ##[endgroup]
+2026-11-30T09:57:29.7526890Z No Development Team secret found; compiling iOS Simulator build (no codesigning required)...
+2026-11-30T09:58:14.2692920Z Xcode is fetching Swift Package Manager dependencies. This may take several minutes...
+2026-11-30T09:58:17.7541730Z   Fetching from https://github.com/zhangao0086/DKImagePickerController...     
+2026-11-30T09:58:21.6934880Z   Fetching from https://github.com/simolus3/CSQLite.git...      
+2026-11-30T09:58:23.1771860Z   Fetching from https://github.com/zhangao0086/DKCamera...      
+2026-11-30T09:58:25.7501420Z   Fetching from https://github.com/zhangao0086/DKPhotoGallery...     
+2026-11-30T09:58:28.6277790Z   Fetching from https://github.com/SDWebImage/SDWebImage...     
+2026-11-30T09:58:31.1565940Z   Fetching from https://github.com/kirualex/SwiftyGif.git...     
+2026-11-30T09:58:42.2102630Z   Fetching from https://github.com/TimOliver/TOCropViewController...     
+2026-11-30T09:58:51.5973780Z Building com.example.billingApp for simulator (ios)...
+2026-11-30T10:02:13.2109780Z Running Xcode build...                                          
+2026-11-30T10:02:13.2317340Z Xcode build done.                                           195.8s
+2026-11-30T10:02:18.3811820Z ✓ Built build/ios/iphonesimulator/Runner.app
+2026-11-30T10:02:29.8056560Z ##[group]Run actions/upload-artifact@v4.4.3
+2026-11-30T10:02:29.8064300Z with:
+2026-11-30T10:02:29.8064800Z   name: billing-app-ios
+2026-11-30T10:02:29.8065120Z   path: build/ios/ipa/*.ipa
+billing_app_ios_unsigned.zip
+
+2026-11-30T10:02:29.8065700Z   if-no-files-found: error
+2026-11-30T10:02:29.8066120Z   retention-days: 7
+2026-11-30T10:02:29.8066600Z   compression-level: 6
+2026-11-30T10:02:29.8066870Z   overwrite: false
+2026-11-30T10:02:29.8067370Z   include-hidden-files: false
+2026-11-30T10:02:29.8067740Z env:
+2026-11-30T10:02:29.8079350Z   FLUTTER_ROOT: /Users/runner/hostedtoolcache/flutter/stable-3.50.1-arm64
+2026-11-30T10:02:29.8079850Z   PUB_CACHE: /Users/runner/.pub-cache
+2026-11-30T10:02:29.8080320Z ##[endgroup]
+2026-11-30T10:02:30.6117050Z (node:14145) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T10:02:30.6117750Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T10:02:30.6187520Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-11-30T10:02:30.6193610Z The least common ancestor is /Users/runner/work/ROK/ROK. This will be the root directory of the artifact
+2026-11-30T10:02:30.6194220Z With the provided path, there will be 1 file uploaded
+2026-11-30T10:02:30.6197170Z Artifact name is valid!
+2026-11-30T10:02:30.6199520Z Root directory input is valid!
+2026-11-30T10:02:30.8526310Z Beginning upload of artifact content to blob storage
+2026-11-30T10:02:31.2342630Z (node:14145) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-11-30T10:02:31.6469440Z Uploaded bytes 8388608
+2026-11-30T10:02:31.9308130Z Uploaded bytes 16777216
+2026-11-30T10:02:32.4178670Z Uploaded bytes 25165824
+2026-11-30T10:02:32.7498670Z Uploaded bytes 33554432
+2026-11-30T10:02:33.0315330Z Uploaded bytes 41943040
+2026-11-30T10:02:33.3918920Z Uploaded bytes 50331648
+2026-11-30T10:02:33.7326330Z Uploaded bytes 58720256
+2026-11-30T10:02:33.9401490Z Uploaded bytes 64067423
+2026-11-30T10:02:33.9583620Z Finished uploading artifact content to blob storage!
+2026-11-30T10:02:33.9588310Z SHA256 hash of uploaded artifact zip is eb0625c3f77a41464d03843c8a615dcf3988d10316f7f012de36b7b72b0495ef
+2026-11-30T10:02:33.9592060Z Finalizing artifact upload
+2026-11-30T10:02:34.3585830Z Artifact billing-app-ios.zip successfully finalized. Artifact ID 15367840786
+2026-11-30T10:02:34.3717390Z Artifact billing-app-ios has been successfully uploaded! Final size is 64067423 bytes. Artifact ID is 15367840786
+2026-11-30T10:02:34.3820710Z Artifact download URL: https://github.com/Ravi-Vashisth/ROK/actions/runs/46394814897/artifacts/15367840786
+2026-11-30T10:02:34.4173600Z Post job cleanup.
+2026-11-30T10:02:34.4188590Z ##[start-action display=Cache pub dependencies;id=__7206b6d2-8539-4a40-991c-35f0fccc3b64.__actions_cache_2]
+2026-11-30T10:02:35.4528240Z Post job cleanup.
+2026-11-30T10:02:35.5979040Z (node:14197) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T10:02:35.6070230Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T10:02:35.6792720Z [command]/opt/homebrew/bin/gtar --posix -cf cache.tzst --exclude cache.tzst -P -C /Users/runner/work/ROK/ROK --files-from manifest.txt --delay-directory-restore --use-compress-program zstdmt
+2026-11-30T10:02:43.8031970Z Failed to save: Unable to reserve cache with key flutter-pub-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7-, another job may be creating this cache.
+2026-11-30T10:02:43.8077460Z ##[end-action id=__7206b6d2-8539-4a40-991c-35f0fccc3b64.__actions_cache_2;outcome=success;conclusion=success;duration_ms=9388]
+2026-11-30T10:02:43.8137660Z ##[start-action display=Cache Flutter;id=__7206b6d2-8539-4a40-991c-35f0fccc3b64.__actions_cache]
+2026-11-30T10:02:43.8284470Z Post job cleanup.
+2026-11-30T10:02:44.0473480Z (node:14475) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T10:02:44.0474850Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T10:02:44.0646640Z [command]/opt/homebrew/bin/gtar --posix -cf cache.tzst --exclude cache.tzst -P -C /Users/runner/work/ROK/ROK --files-from manifest.txt --delay-directory-restore --use-compress-program zstdmt
+2026-11-30T10:03:09.5466230Z Failed to save: Unable to reserve cache with key flutter-macos-stable-3.50.1-arm64-ae9b586f34a8443573f82ef57c3bf914a908cbf7, another job may be creating this cache.
+2026-11-30T10:03:09.5859820Z ##[end-action id=__7206b6d2-8539-4a40-991c-35f0fccc3b64.__actions_cache;outcome=success;conclusion=success;duration_ms=25771]
+2026-11-30T10:03:09.6086420Z Post job cleanup.
+2026-11-30T10:03:09.9279700Z [command]/opt/homebrew/bin/git version
+2026-11-30T10:03:09.9866180Z git version 2.56.1
+2026-11-30T10:03:09.9911000Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/fe8afde3-c9fd-4910-9fcc-efd7ad0af13d/.gitconfig'
+2026-11-30T10:03:09.9919180Z Temporarily overriding HOME='/Users/runner/work/_temp/fe8afde3-c9fd-4910-9fcc-efd7ad0af13d' before making global git config changes
+2026-11-30T10:03:09.9920150Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T10:03:09.9924130Z [command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/ROK/ROK
+2026-11-30T10:03:10.0196470Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T10:03:10.0306400Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-30T10:03:10.3318830Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T10:03:10.3418840Z http.https://github.com/.extraheader
+2026-11-30T10:03:10.3690970Z [command]/opt/homebrew/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-11-30T10:03:10.3860970Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-30T10:03:10.5446280Z Cleaning up orphan processes
+2026-11-30T10:03:11.1357380Z Terminate orphan process: pid (11609) (ibtoold)
+2026-11-30T10:03:11.3946800Z Terminate orphan process: pid (6711) (ibtoold)
+2026-11-30T10:03:11.4753660Z Terminate orphan process: pid (6698) (ibtoold)
+2026-11-30T10:03:12.8638130Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4, actions/checkout@v4.2.2, actions/upload-artifact@v4.4.3. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -28,7 +28,12 @@ function Invoke-CodeSignIfConfigured {
     return
   }
   Write-Host "Authenticode signing $TargetPath..."
-  & $signTool sign /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 /f $PfxPath /p $PfxPassword $TargetPath
+  $signArgs = @('sign', '/fd', 'SHA256', '/tr', 'http://timestamp.digicert.com', '/td', 'SHA256', '/f', $PfxPath)
+  if (-not [string]::IsNullOrEmpty($PfxPassword)) {
+    $signArgs += @('/p', $PfxPassword)
+  }
+  $signArgs += $TargetPath
+  & $signTool @signArgs
   if ($LASTEXITCODE -ne 0) {
     throw "signtool.exe failed with exit code $LASTEXITCODE for $TargetPath"
   }
