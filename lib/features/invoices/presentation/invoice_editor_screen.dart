@@ -496,15 +496,17 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final constraints = MediaQuery.sizeOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final isWide = constraints.width >= 900;
     final showWideActions = isWide &&
-        !(MediaQuery.textScalerOf(context).scale(1.0) > 1.5 && constraints.width < 1100);
+        !(textScale > 1.35 && constraints.width < 1600);
     final profile = ref.watch(businessProfileProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
           widget.isQuote ? 'Two-Column Live Quote Editor' : 'Two-Column Live Invoice Editor',
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),

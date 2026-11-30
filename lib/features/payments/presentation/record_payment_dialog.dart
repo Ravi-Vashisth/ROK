@@ -141,6 +141,7 @@ class _RecordPaymentDialogState extends ConsumerState<RecordPaymentDialog> {
         '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
 
     final screenSize = MediaQuery.sizeOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final isCompact = screenSize.width < 600;
 
     final amountField = TextFormField(
@@ -329,7 +330,7 @@ class _RecordPaymentDialogState extends ConsumerState<RecordPaymentDialog> {
               // Amount Received & TDS Fields Row
               LayoutBuilder(
                 builder: (context, constraints) {
-                  if (constraints.maxWidth < 420) {
+                  if (constraints.maxWidth < 420 || textScale > 1.3) {
                     return Column(
                       children: [
                         amountField,
@@ -359,7 +360,7 @@ class _RecordPaymentDialogState extends ConsumerState<RecordPaymentDialog> {
               // Payment Method & Reference Number
               LayoutBuilder(
                 builder: (context, constraints) {
-                  if (constraints.maxWidth < 420) {
+                  if (constraints.maxWidth < 420 || textScale > 1.3) {
                     return Column(
                       children: [
                         methodDropdown,
