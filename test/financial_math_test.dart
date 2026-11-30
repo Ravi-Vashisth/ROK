@@ -2268,12 +2268,13 @@ void main() {
           equals('sms:+971501234567&body=Invoice%20Due'),
         );
       }
-      const nonApple = TargetPlatform.android;
-      final isAndroidApple = nonApple == TargetPlatform.iOS || nonApple == TargetPlatform.macOS;
-      expect(
-        buildSmsUri(phone: '+971 50 123 4567', body: 'Invoice Due', isIos: isAndroidApple).toString(),
-        equals('sms:+971501234567?body=Invoice%20Due'),
-      );
+      for (final p in const [TargetPlatform.android, TargetPlatform.windows, TargetPlatform.linux]) {
+        final isApple = p == TargetPlatform.iOS || p == TargetPlatform.macOS;
+        expect(
+          buildSmsUri(phone: '+971 50 123 4567', body: 'Invoice Due', isIos: isApple).toString(),
+          equals('sms:+971501234567?body=Invoice%20Due'),
+        );
+      }
     });
 
     test('buildMailtoUri omits dangling empty queries and handles empty recipient cleanly', () {
@@ -2728,6 +2729,9 @@ void main() {
         id: 'default',
         businessName: 'Studio Atlas LLC',
         email: 'hello@atlas.dev',
+        phone: '',
+        address: '',
+        taxId: '',
         paymentDetails: 'Bank transfer only',
         paymentQrPayload: 'merchant@upi',
         currencyCode: 'VND',

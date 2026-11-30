@@ -682,6 +682,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final clientSearch = find.widgetWithText(TextField, 'Search Client by Name, Email or Tax ID...');
+      await tester.ensureVisible(clientSearch);
+      await tester.tap(clientSearch);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Acme Global Corp').last);
+      await tester.pumpAndSettle();
+
       final priceField = find.widgetWithText(TextFormField, 'Price (\$)').first;
       await tester.ensureVisible(priceField);
       await tester.enterText(priceField, '250.00');

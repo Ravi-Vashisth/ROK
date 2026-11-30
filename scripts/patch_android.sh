@@ -84,7 +84,7 @@ if [ -f "android/app/build.gradle.kts" ]; then
 android {
     lint {
         abortOnError = false
-        disable += listOf("InvalidPackage", "MissingTranslation", "ExtraTranslation")
+        disable.addAll(listOf("InvalidPackage", "MissingTranslation", "ExtraTranslation"))
     }
 }
 EOF
