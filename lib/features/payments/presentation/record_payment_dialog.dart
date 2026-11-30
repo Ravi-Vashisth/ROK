@@ -287,21 +287,41 @@ class _RecordPaymentDialogState extends ConsumerState<RecordPaymentDialog> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ActionChip(
-                      avatar: const Icon(Icons.check_circle_outline, size: 16),
-                      label: Text('Full Balance (${_fmt(inv.balanceDueCents)})'),
-                      onPressed: () => _applyPresetAmount(inv.balanceDueCents),
-                    ),
-                    ActionChip(
-                      avatar: const Icon(Icons.pie_chart_outline, size: 16),
-                      label: Text('50% Deposit (${_fmt((inv.balanceDueCents + 1) ~/ 2)})'),
-                      onPressed: () => _applyPresetAmount((inv.balanceDueCents + 1) ~/ 2),
-                    ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, chipConstraints) {
+                    final maxLabelWidth =
+                        (chipConstraints.maxWidth - 48).clamp(80.0, double.infinity);
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ActionChip(
+                          avatar: const Icon(Icons.check_circle_outline, size: 16),
+                          label: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: maxLabelWidth),
+                            child: Text(
+                              'Full Balance (${_fmt(inv.balanceDueCents)})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          onPressed: () => _applyPresetAmount(inv.balanceDueCents),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.pie_chart_outline, size: 16),
+                          label: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: maxLabelWidth),
+                            child: Text(
+                              '50% Deposit (${_fmt((inv.balanceDueCents + 1) ~/ 2)})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          onPressed: () => _applyPresetAmount((inv.balanceDueCents + 1) ~/ 2),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
               ],
@@ -393,21 +413,32 @@ class _RecordPaymentDialogState extends ConsumerState<RecordPaymentDialog> {
               // Action Buttons
               SizedBox(
                 width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 12,
-                  runSpacing: 10,
-                  children: [
-                    OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton.icon(
-                      icon: const Icon(Icons.payment),
-                      label: const Text('Record Payment & Credit Ledger'),
-                      onPressed: _submitPayment,
-                    ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, btnConstraints) {
+                    return Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: [
+                        OutlinedButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: btnConstraints.maxWidth),
+                          child: FilledButton.icon(
+                            icon: const Icon(Icons.payment),
+                            label: const Text(
+                              'Record Payment & Credit Ledger',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onPressed: _submitPayment,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],

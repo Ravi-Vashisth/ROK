@@ -497,6 +497,8 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
   Widget build(BuildContext context) {
     final constraints = MediaQuery.sizeOf(context);
     final isWide = constraints.width >= 900;
+    final showWideActions = isWide &&
+        !(MediaQuery.textScalerOf(context).scale(1.0) > 1.5 && constraints.width < 1100);
     final profile = ref.watch(businessProfileProvider);
 
     return Scaffold(
@@ -506,7 +508,7 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
-        actions: isWide
+        actions: showWideActions
             ? [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
@@ -1342,13 +1344,21 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 240),
+                      constraints: const BoxConstraints(maxWidth: 280),
                       child: Column(
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Subtotal:', style: TextStyle(fontSize: 11, color: Colors.black87)),
+                              const Flexible(
+                                child: Text(
+                                  'Subtotal:',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11, color: Colors.black87),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               Text(formatCurrency(_subtotalCents), style: const TextStyle(fontSize: 11, color: Colors.black87, fontFeatures: [FontFeature.tabularFigures()])),
                             ],
                           ),
@@ -1357,7 +1367,15 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text('Discount:', style: TextStyle(fontSize: 11, color: Colors.orange)),
+                                const Flexible(
+                                  child: Text(
+                                    'Discount:',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 11, color: Colors.orange),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
                                 Text('-${formatCurrency(_discountCents)}', style: const TextStyle(fontSize: 11, color: Colors.orange, fontWeight: FontWeight.bold, fontFeatures: [FontFeature.tabularFigures()])),
                               ],
                             ),
@@ -1367,7 +1385,15 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text('${line.label}:', style: const TextStyle(fontSize: 11, color: Colors.black87)),
+                                    Flexible(
+                                      child: Text(
+                                        '${line.label}:',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11, color: Colors.black87),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
                                     Text(formatCurrency(line.cents), style: const TextStyle(fontSize: 11, color: Colors.black87, fontFeatures: [FontFeature.tabularFigures()])),
                                   ],
                                 ),
@@ -1376,7 +1402,15 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Total:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87)),
+                              const Flexible(
+                                child: Text(
+                                  'Total:',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               Text(formatCurrency(_totalCents), style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFeatures: const [FontFeature.tabularFigures()], color: Theme.of(context).colorScheme.primary)),
                             ],
                           ),

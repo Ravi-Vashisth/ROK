@@ -409,8 +409,16 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
 
     final categoryField = DropdownButtonFormField<String>(
       value: _selectedCategory,
+      isExpanded: true,
       decoration: const InputDecoration(labelText: 'Category'),
-      items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+      items: _categories
+          .map(
+            (c) => DropdownMenuItem(
+              value: c,
+              child: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          )
+          .toList(),
       onChanged: (v) => setState(() => _selectedCategory = v ?? 'Software'),
     );
     final vendorField = TextField(
@@ -958,25 +966,35 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
         ? _baseCategories
         : [..._baseCategories, _category];
 
-    return AlertDialog(
+    final screenSize = MediaQuery.sizeOf(context);
+    final isCompact = screenSize.width < 600;
+
+    return Dialog(
       insetPadding: EdgeInsets.symmetric(
-        horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 24,
+        horizontal: isCompact ? 12 : 24,
         vertical: 24,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      title: Text('Edit Expense Record (${resolved.code})'),
-      content: ConstrainedBox(
+      child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 460,
-          maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+          maxHeight: screenSize.height * 0.85,
         ),
         child: SingleChildScrollView(
+          padding: EdgeInsets.all(isCompact ? 16 : 24),
           child: Form(
             key: _formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  'Edit Expense Record (${resolved.code})',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 16),
                 TextFormField(
                   controller: _vendorController,
                   decoration: const InputDecoration(labelText: 'Vendor / Payee *'),
@@ -986,9 +1004,15 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: _category,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Category'),
                   items: categoryChoices
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c,
+                          child: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setState(() => _category = v);
@@ -1077,43 +1101,57 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
                     );
                   },
                 ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () {
+                          if (!_formKey.currentState!.validate()) return;
+                          final amountCents = parsePriceToUnits(_amountController.text.trim(), decimals);
+                          final taxCents = parsePriceToUnits(_taxController.text.trim(), decimals);
+                          ref.read(expensesProvider.notifier).updateExpense(
+                                id: widget.expense.id,
+                                category: _category,
+                                vendor: _vendorController.text.trim(),
+                                amountCents: amountCents,
+                                taxCents: taxCents,
+                                expenseDate: _dateController.text.trim(),
+                                notes: _notesController.text.trim(),
+                                receiptBase64: _receiptBase64,
+                                receiptName: _receiptName,
+                                preserveExistingReceipt:
+                                    !_receiptTouched && _receiptBase64.isEmpty && widget.expense.hasReceipt,
+                                currencyCode: resolved.code,
+                                currencyDecimals: resolved.decimals,
+                              );
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Expense updated successfully.')),
+                          );
+                        },
+                        child: const Text(
+                          'Update Expense',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (!_formKey.currentState!.validate()) return;
-            final amountCents = parsePriceToUnits(_amountController.text.trim(), decimals);
-            final taxCents = parsePriceToUnits(_taxController.text.trim(), decimals);
-            ref.read(expensesProvider.notifier).updateExpense(
-                  id: widget.expense.id,
-                  category: _category,
-                  vendor: _vendorController.text.trim(),
-                  amountCents: amountCents,
-                  taxCents: taxCents,
-                  expenseDate: _dateController.text.trim(),
-                  notes: _notesController.text.trim(),
-                  receiptBase64: _receiptBase64,
-                  receiptName: _receiptName,
-                  preserveExistingReceipt: !_receiptTouched && _receiptBase64.isEmpty && widget.expense.hasReceipt,
-                  currencyCode: resolved.code,
-                  currencyDecimals: resolved.decimals,
-                );
-            Navigator.of(context).pop();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Expense updated successfully.')),
-            );
-          },
-          child: const Text('Update Expense'),
-        ),
-      ],
     );
   }
 }

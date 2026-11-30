@@ -603,7 +603,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final presetDropdown = find.text('Select preset item...');
+      final presetDropdown = find.ancestor(
+        of: find.text('Select preset item...'),
+        matching: find.byType(DropdownButton<String>),
+      );
       await tester.ensureVisible(presetDropdown);
       await tester.tap(presetDropdown);
       await tester.pumpAndSettle();
@@ -650,6 +653,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
+            key: ValueKey('currency_scope_${cur['code']}'),
             overrides: [databaseProvider.overrideWithValue(db)],
             child: const MaterialApp(home: InvoiceEditorScreen()),
           ),

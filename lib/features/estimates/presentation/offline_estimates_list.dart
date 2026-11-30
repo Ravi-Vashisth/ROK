@@ -260,59 +260,77 @@ class OfflineEstimatesList extends ConsumerWidget {
                               color: colorScheme.primary,
                             ),
                           ),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (est.status == 'DRAFT') ...[
-                                OutlinedButton.icon(
-                                  icon: const Icon(Icons.edit_outlined, size: 16),
-                                  label: const Text('Edit Draft', style: TextStyle(fontSize: 12)),
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => InvoiceEditorScreen(
-                                          isQuote: true,
-                                          existingEstimate: est,
+                          LayoutBuilder(
+                            builder: (context, actionConstraints) {
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (est.status == 'DRAFT') ...[
+                                    OutlinedButton.icon(
+                                      icon: const Icon(Icons.edit_outlined, size: 16),
+                                      label: const Text('Edit Draft', style: TextStyle(fontSize: 12)),
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => InvoiceEditorScreen(
+                                              isQuote: true,
+                                              existingEstimate: est,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(maxWidth: actionConstraints.maxWidth),
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: colorScheme.primary,
+                                          foregroundColor: colorScheme.onPrimary,
                                         ),
+                                        icon: const Icon(Icons.check_circle_outline, size: 16),
+                                        label: const Text(
+                                          'Finalize Quote',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                        ),
+                                        onPressed: () {
+                                          ref.read(estimatesProvider.notifier).finalizeDraftEstimate(est.id);
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Quote ${est.estimateNumber} finalized and issued!')),
+                                          );
+                                        },
                                       ),
-                                    );
-                                  },
-                                ),
-                                FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: colorScheme.primary,
-                                    foregroundColor: colorScheme.onPrimary,
-                                  ),
-                                  icon: const Icon(Icons.check_circle_outline, size: 16),
-                                  label: const Text('Finalize Quote', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                                  onPressed: () {
-                                    ref.read(estimatesProvider.notifier).finalizeDraftEstimate(est.id);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Quote ${est.estimateNumber} finalized and issued!')),
-                                    );
-                                  },
-                                ),
-                              ] else if (!isConverted) ...[
-                                FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: brightness == Brightness.dark
-                                        ? const Color(0xFF15803D)
-                                        : const Color(0xFF16A34A),
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  icon: const Icon(Icons.receipt_long, size: 16),
-                                  label: const Text('Convert to Invoice', style: TextStyle(fontSize: 12)),
-                                  onPressed: () {
-                                    ref.read(estimatesProvider.notifier).convertEstimateToInvoice(est.id);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Estimate ${est.estimateNumber} converted into live invoice!')),
-                                    );
-                                  },
-                                ),
-                              ],
+                                    ),
+                                  ] else if (!isConverted) ...[
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(maxWidth: actionConstraints.maxWidth),
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: brightness == Brightness.dark
+                                              ? const Color(0xFF15803D)
+                                              : const Color(0xFF16A34A),
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        icon: const Icon(Icons.receipt_long, size: 16),
+                                        label: const Text(
+                                          'Convert to Invoice',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 12),
+                                        ),
+                                        onPressed: () {
+                                          ref.read(estimatesProvider.notifier).convertEstimateToInvoice(est.id);
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Estimate ${est.estimateNumber} converted into live invoice!')),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
                               OutlinedButton.icon(
                                 icon: const Icon(Icons.picture_as_pdf, size: 16),
                                 label: const Text('PDF / Print', style: TextStyle(fontSize: 12)),
@@ -380,6 +398,8 @@ class OfflineEstimatesList extends ConsumerWidget {
                                 },
                               ),
                             ],
+                          );
+                            },
                           ),
                         ],
                       ),

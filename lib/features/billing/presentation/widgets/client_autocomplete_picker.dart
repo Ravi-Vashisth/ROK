@@ -210,62 +210,59 @@ class _ClientAutocompletePickerState extends ConsumerState<ClientAutocompletePic
             ),
             if (_isDropdownOpen) ...[
               const SizedBox(height: 4),
-              Container(
-                constraints: const BoxConstraints(maxHeight: 220),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
+              Material(
+                elevation: 2,
+                color: Theme.of(context).colorScheme.surface,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Theme.of(context).dividerColor),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  side: BorderSide(color: Theme.of(context).dividerColor),
                 ),
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    ...filteredClients.map((c) => ListTile(
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 220),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      ...filteredClients.map((c) => ListTile(
+                            dense: true,
+                            title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text(
+                              '${c.email.isNotEmpty ? c.email : 'No email'} ${c.taxId.isNotEmpty ? " • Tax ID: ${c.taxId}" : ""}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Theme.of(context).textTheme.bodySmall?.color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            onTap: () {
+                              widget.onClientSelected(c.id);
+                              _searchController.text = c.name;
+                              setState(() {
+                                _isDropdownOpen = false;
+                              });
+                            },
+                          )),
+                      if (query.isNotEmpty) ...[
+                        const Divider(height: 1),
+                        ListTile(
                           dense: true,
-                          title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text(
-                            '${c.email.isNotEmpty ? c.email : 'No email'} ${c.taxId.isNotEmpty ? " • Tax ID: ${c.taxId}" : ""}',
+                          leading: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary),
+                          title: Text(
+                            '+ Add new client "$query"',
                             style: TextStyle(
-                              fontSize: 11,
-                              color: Theme.of(context).textTheme.bodySmall?.color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                           ),
                           onTap: () {
-                            widget.onClientSelected(c.id);
-                            _searchController.text = c.name;
                             setState(() {
                               _isDropdownOpen = false;
                             });
+                            _showAddClientDialog(initialName: _searchController.text.trim());
                           },
-                        )),
-                    if (query.isNotEmpty) ...[
-                      const Divider(height: 1),
-                      ListTile(
-                        dense: true,
-                        leading: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary),
-                        title: Text(
-                          '+ Add new client "$query"',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
                         ),
-                        onTap: () {
-                          setState(() {
-                            _isDropdownOpen = false;
-                          });
-                          _showAddClientDialog(initialName: _searchController.text.trim());
-                        },
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ],

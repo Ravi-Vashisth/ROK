@@ -52,7 +52,9 @@ class ClientStatementDialog extends ConsumerWidget {
     }
 
     final screenSize = MediaQuery.sizeOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final isCompactWidth = screenSize.width < 520;
+    final useCompactPrintAction = screenSize.width < 760 || textScale > 1.25;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final brightness = theme.brightness;
@@ -86,11 +88,12 @@ class ClientStatementDialog extends ConsumerWidget {
             appBar: AppBar(
               title: Text(
                 'Statement of Account: ${client.name}',
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               automaticallyImplyLeading: false,
               actions: [
-                if (isCompactWidth)
+                if (useCompactPrintAction)
                   IconButton(
                     tooltip: 'Print / Save Statement PDF',
                     icon: const Icon(Icons.print),
@@ -165,7 +168,7 @@ class ClientStatementDialog extends ConsumerWidget {
                               ),
                             );
 
-                            if (constraints.maxWidth < 560) {
+                            if (constraints.maxWidth < 560 || textScale > 1.3) {
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [

@@ -615,7 +615,7 @@ class OfflineInvoicesList extends ConsumerWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: ExpansionTile(
-                        key: PageStorageKey('invoice_${inv.id}'),
+                        key: ValueKey('invoice_${inv.id}'),
                         shape: const Border(),
                         collapsedShape: const Border(),
                         leading: stackAmountsBelow ? null : invoiceNumberBadge,
@@ -916,6 +916,7 @@ class _InvoiceItemsBreakdown extends ConsumerWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               return SingleChildScrollView(
+                key: PageStorageKey('invoice_items_scroll_${invoice.id}'),
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(

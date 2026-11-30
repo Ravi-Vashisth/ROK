@@ -308,35 +308,26 @@ class _BusinessProfileDialogState extends ConsumerState<BusinessProfileDialog> {
   @override
   Widget build(BuildContext context) {
     final screenSize = MediaQuery.sizeOf(context);
-    return AlertDialog(
+    final isSmallScreen = screenSize.width < 600;
+    return Dialog(
       insetPadding: EdgeInsets.symmetric(
-        horizontal: screenSize.width < 600 ? 12 : 24,
+        horizontal: isSmallScreen ? 12 : 24,
         vertical: 24,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      title: const Row(
-        children: [
-          Icon(Icons.business_outlined),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Business Profile & Branding Settings',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-      content: ConstrainedBox(
+      child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 580,
-          maxHeight: screenSize.height * 0.85,
+          maxHeight: screenSize.height * 0.88,
         ),
         child: SingleChildScrollView(
+          padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
           child: Form(
             key: _formKey,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 460;
+                final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+                final isCompact = constraints.maxWidth < 460 || textScale > 1.3;
 
                 final businessNameField = TextFormField(
                   controller: _businessNameController,
@@ -418,17 +409,31 @@ class _BusinessProfileDialogState extends ConsumerState<BusinessProfileDialog> {
                   keyboardType: TextInputType.phone,
                 );
 
-                final logoBtn = FilledButton.tonalIcon(
-                  onPressed: _pickLogoFile,
-                  icon: const Icon(Icons.file_upload_outlined, size: 16),
-                  label: const Text('Select Logo File'),
+                final logoBtn = ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                  child: FilledButton.tonalIcon(
+                    onPressed: _pickLogoFile,
+                    icon: const Icon(Icons.file_upload_outlined, size: 16),
+                    label: const Text(
+                      'Select Logo File',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 );
                 final logoPreview = _buildImagePreview(_logoBase64, () => setState(() => _logoBase64 = ''), 'Logo');
 
-                final sigBtn = FilledButton.tonalIcon(
-                  onPressed: _pickSignatureFile,
-                  icon: const Icon(Icons.draw_outlined, size: 16),
-                  label: const Text('Select Signature'),
+                final sigBtn = ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                  child: FilledButton.tonalIcon(
+                    onPressed: _pickSignatureFile,
+                    icon: const Icon(Icons.draw_outlined, size: 16),
+                    label: const Text(
+                      'Select Signature',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 );
                 final sigPreview = _buildImagePreview(_signatureBase64, () => setState(() => _signatureBase64 = ''), 'Signature');
 
@@ -436,6 +441,19 @@ class _BusinessProfileDialogState extends ConsumerState<BusinessProfileDialog> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.business_outlined),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Business Profile & Branding Settings',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     Text(
                       'These branding settings appear on your printed A4 PDF invoices and proposals.',
                       style: TextStyle(
@@ -626,78 +644,94 @@ class _BusinessProfileDialogState extends ConsumerState<BusinessProfileDialog> {
                         prefixIcon: Icon(Icons.label_outlined, size: 20),
                       ),
                     ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Payment Instructions & Remittance Details',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _paymentDetailsController,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    hintText:
-                        'Bank: ACME Bank\nAccount: 123456789\nRouting / IFSC / SWIFT: ACM00123\nPayPal / UPI: pay@studio.com',
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _paymentQrPayloadController,
-                  decoration: const InputDecoration(
-                    labelText: 'Payment QR Payload (UPI VPA or Payment URL)',
-                    hintText: 'e.g. billing@okaxis or https://pay.studio.com/checkout',
-                    helperText: 'Generates a dynamic Scan-to-Pay QR code with balance due on PDFs.',
-                    prefixIcon: Icon(Icons.qr_code_2, size: 20),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Global Default Terms & Notes',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _defaultTermsController,
-                  minLines: 2,
-                  maxLines: null,
-                  keyboardType: TextInputType.multiline,
-                  decoration: const InputDecoration(
-                    labelText: 'Default Payment Terms / Legal Notice',
-                    hintText: 'Payment due within agreed terms. Thank you for your business!',
-                    prefixIcon: Icon(Icons.gavel_outlined, size: 20),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                  TextFormField(
-                    controller: _defaultNotesController,
-                    minLines: 2,
-                    maxLines: null,
-                    keyboardType: TextInputType.multiline,
-                    decoration: const InputDecoration(
-                      labelText: 'Default Invoice Notes / Warranty',
-                      hintText: 'e.g. All work includes 30 days post-delivery support.',
-                      prefixIcon: Icon(Icons.notes_outlined, size: 20),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Payment Instructions & Remittance Details',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                     ),
-                  ),
-                ],
-              );
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _paymentDetailsController,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        hintText:
+                            'Bank: ACME Bank\nAccount: 123456789\nRouting / IFSC / SWIFT: ACM00123\nPayPal / UPI: pay@studio.com',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _paymentQrPayloadController,
+                      decoration: const InputDecoration(
+                        labelText: 'Payment QR Payload (UPI VPA or Payment URL)',
+                        hintText: 'e.g. billing@okaxis or https://pay.studio.com/checkout',
+                        helperText: 'Generates a dynamic Scan-to-Pay QR code with balance due on PDFs.',
+                        prefixIcon: Icon(Icons.qr_code_2, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Global Default Terms & Notes',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _defaultTermsController,
+                      minLines: 2,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      decoration: const InputDecoration(
+                        labelText: 'Default Payment Terms / Legal Notice',
+                        hintText: 'Payment due within agreed terms. Thank you for your business!',
+                        prefixIcon: Icon(Icons.gavel_outlined, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _defaultNotesController,
+                      minLines: 2,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      decoration: const InputDecoration(
+                        labelText: 'Default Invoice Notes / Warranty',
+                        hintText: 'e.g. All work includes 30 days post-delivery support.',
+                        prefixIcon: Icon(Icons.notes_outlined, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Cancel'),
+                          ),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                            child: FilledButton.icon(
+                              onPressed: _handleSave,
+                              icon: const Icon(Icons.save_outlined, size: 18),
+                              label: const Text(
+                                'Save Profile & Branding',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
               },
             ),
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton.icon(
-          onPressed: _handleSave,
-          icon: const Icon(Icons.save_outlined, size: 18),
-          label: const Text('Save Profile & Branding'),
-        ),
-      ],
     );
   }
 }
