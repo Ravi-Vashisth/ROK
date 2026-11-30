@@ -169,33 +169,53 @@ fi
 
 if [ -f "android/build.gradle.kts" ]; then
   if ! grep -q "BILLING_APP_SUBPROJECT_SDK_PATCH" android/build.gradle.kts; then
-    cat << 'EOF' >> android/build.gradle.kts
+    python3 - android/build.gradle.kts << 'PYEOF'
+import sys
 
-// BILLING_APP_SUBPROJECT_SDK_PATCH
+path = sys.argv[1]
+with open(path, 'r', encoding='utf-8') as f:
+    src = f.read()
+
+patch = '''// BILLING_APP_SUBPROJECT_SDK_PATCH
 subprojects {
     val applySubprojectAndroidPatch: Project.() -> Unit = {
         val androidExt = extensions.findByName("android")
         if (androidExt != null) {
+            val method = listOf("setCompileSdk", "compileSdkVersion")
+                .asSequence()
+                .mapNotNull { targetName ->
+                    androidExt.javaClass.methods.firstOrNull { m ->
+                        m.name == targetName &&
+                            m.parameterCount == 1 &&
+                            (m.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                                m.parameterTypes[0].name == "java.lang.Integer")
+                    }
+                }
+                .firstOrNull()
             try {
-                androidExt.javaClass.getMethod("setCompileSdk", Int::class.javaPrimitiveType).invoke(androidExt, 36)
-            } catch (_: Exception) {
-                try {
-                    androidExt.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType).invoke(androidExt, 36)
-                } catch (_: Exception) {}
-            }
+                method?.invoke(androidExt, 36)
+            } catch (_: Exception) {}
         }
-    }
-    plugins.withId("com.android.library") {
-        applySubprojectAndroidPatch()
-    }
-    plugins.withId("com.android.application") {
-        applySubprojectAndroidPatch()
     }
     if (state.executed) {
         applySubprojectAndroidPatch()
+    } else {
+        afterEvaluate {
+            applySubprojectAndroidPatch()
+        }
     }
 }
-EOF
+'''
+
+marker = 'subprojects {\n    project.evaluationDependsOn(":app")\n}'
+if marker in src:
+    src = src.replace(marker, patch + '\n' + marker, 1)
+else:
+    src = src + '\n' + patch
+
+with open(path, 'w', encoding='utf-8') as f:
+    f.write(src)
+PYEOF
   fi
 fi
 
