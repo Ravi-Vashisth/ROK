@@ -17,12 +17,17 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
+  CatalogPresetCurrencyCheck,
+  SUPPORTED_CURRENCIES,
   TAX_MODE_LABELS,
   TaxMode,
   calculateDiscountCents,
   calculateDueDate,
   calculateTaxCents,
+  checkCatalogPresetCurrency,
   computeRegionalTaxCents,
+  currencySymbolForCode,
+  findCurrencyPreset,
   formatDecimalUnits,
   formatLocalCalendarDate,
   formatMoney as formatMoneyUnits,
@@ -38,24 +43,6 @@ import {
   resolveRegionalTaxBreakdown,
   updateLineItemRecord,
 } from '../../billingRules';
-
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  USD: '$',
-  INR: '₹',
-  EUR: '€',
-  GBP: '£',
-  JPY: '¥',
-  KRW: '₩',
-  CAD: 'C$',
-  AUD: 'A$',
-  AED: 'AED',
-  SAR: 'SAR',
-  KWD: 'KWD',
-  BHD: 'BHD',
-  OMR: 'OMR',
-  JOD: 'JOD',
-  TND: 'TND',
-};
 
 const TAX_SLAB_OPTIONS = [0, 5, 10, 12, 15, 18, 20];
 
@@ -145,7 +132,9 @@ export const InvoiceEditorScreen: React.FC<InvoiceEditorScreenProps> = ({
     ) {
       return initialData.currency_symbol;
     }
-    return CURRENCY_SYMBOLS[overrideCurrencyCode] || businessProfile.currency_symbol || currencySymbol || '$';
+    const preset = findCurrencyPreset(overrideCurrencyCode);
+    if (preset) return preset.symbol;
+    return overrideCurrencyCode ? currencySymbolForCode(overrideCurrencyCode) : (businessProfile.currency_symbol || currencySymbol || '$');
   }, [initialData, overrideCurrencyCode, businessProfile.currency_symbol, currencySymbol]);
 
   const formatDocMoney = (units: number) =>
@@ -195,17 +184,27 @@ export const InvoiceEditorScreen: React.FC<InvoiceEditorScreenProps> = ({
 
   // Add Client Modal State
   const [isAddClientOpen, setIsAddClientOpen] = useState<boolean>(false);
+  const [presetMismatchState, setPresetMismatchState] = useState<{
+    preset: any;
+    check: CatalogPresetCurrencyCheck;
+    convertedPriceStr: string;
+    error: string;
+  } | null>(null);
 
   useEffect(() => {
-    if (!isAddClientOpen) return;
+    if (!isAddClientOpen && !presetMismatchState) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setIsAddClientOpen(false);
+        if (presetMismatchState) {
+          setPresetMismatchState(null);
+        } else if (isAddClientOpen) {
+          setIsAddClientOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAddClientOpen]);
+  }, [isAddClientOpen, presetMismatchState]);
   const [newClientName, setNewClientName] = useState<string>('');
   const [newClientEmail, setNewClientEmail] = useState<string>('');
   const [newClientPhone, setNewClientPhone] = useState<string>('');
@@ -240,7 +239,7 @@ export const InvoiceEditorScreen: React.FC<InvoiceEditorScreenProps> = ({
   }, [isQuote, initialData, paymentTermsChanged, issueDate, paymentTerms]);
 
   const activeItems = useMemo(() => {
-    return items.filter((it) => !(it.description.trim() === '' && it.unitPriceCents === 0));
+    return items.filter((it) => it.description.trim().length > 0);
   }, [items]);
 
   const subtotalCents = activeItems.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0);
@@ -368,16 +367,14 @@ export const InvoiceEditorScreen: React.FC<InvoiceEditorScreenProps> = ({
     setItems((prev) => removeLineItemById(prev, id));
   };
 
-  const handleSelectPresetItem = (itemId: string) => {
-    const preset = savedItems.find((it) => it.id === itemId);
-    if (!preset) return;
+  const appendPresetLineItem = (preset: any, unitPriceCents: number) => {
     setValidationError('');
     const newItem = {
       id: generateUniqueId(),
       description: preset.title,
       sacHsn: preset.sacHsn || preset.sac_hsn || '',
       quantity: 1,
-      unitPriceCents: preset.defaultPriceCents ?? preset.default_price_cents ?? 0,
+      unitPriceCents,
       taxSlab: isZeroRated ? 0 : (preset.taxSlab ?? 10),
     };
     setItems((prev) => {
@@ -386,6 +383,50 @@ export const InvoiceEditorScreen: React.FC<InvoiceEditorScreenProps> = ({
       }
       return [...prev, newItem];
     });
+  };
+
+  const handleSelectPresetItem = (itemId: string) => {
+    const preset = savedItems.find((it) => it.id === itemId);
+    if (!preset) return;
+    const rawPrice = preset.defaultPriceCents ?? preset.default_price_cents ?? 0;
+    const recCode = preset.currency_code ?? preset.currencyCode ?? '';
+    const recDec = preset.currency_decimals ?? preset.currencyDecimals;
+    const check = checkCatalogPresetCurrency({
+      presetUnitPriceUnits: rawPrice,
+      presetCurrencyCode: recCode,
+      presetCurrencyDecimals: String(recCode).trim() ? recDec : undefined,
+      docCurrencyCode: overrideCurrencyCode,
+      docCurrencySymbol: activeCurrencySymbol,
+      docCurrencyDecimals: activeCurrencyDecimals,
+    });
+    if (check.isMismatch) {
+      setPresetMismatchState({
+        preset,
+        check,
+        convertedPriceStr: '',
+        error: '',
+      });
+      return;
+    }
+    appendPresetLineItem(preset, rawPrice);
+  };
+
+  const handleConfirmPresetConversion = () => {
+    if (!presetMismatchState) return;
+    const { preset, check, convertedPriceStr } = presetMismatchState;
+    const parsedUnits = parsePriceToUnits(
+      convertedPriceStr.trim(),
+      check.documentCurrency.decimals
+    );
+    if (parsedUnits <= 0) {
+      setPresetMismatchState({
+        ...presetMismatchState,
+        error: `Enter a converted unit price greater than 0 in ${check.documentCurrency.code}.`,
+      });
+      return;
+    }
+    appendPresetLineItem(preset, parsedUnits);
+    setPresetMismatchState(null);
   };
 
   const handleSaveNewClientModal = () => {
@@ -418,6 +459,16 @@ export const InvoiceEditorScreen: React.FC<InvoiceEditorScreenProps> = ({
     }
     if (!isValidIsoCalendarDate(issueDate)) {
       reportValidationError('Please enter a valid Issue Date in YYYY-MM-DD format.');
+      return;
+    }
+    if (
+      items.some(
+        (i) =>
+          i.description.trim().length === 0 &&
+          ((Number(i.unitPriceCents) || 0) > 0 || String(i.sacHsn || '').trim().length > 0)
+      )
+    ) {
+      reportValidationError('Every priced line item must have a description (or remove the row).');
       return;
     }
     const validItems = items.filter((i) => i.description.trim().length > 0);
@@ -654,21 +705,16 @@ export const InvoiceEditorScreen: React.FC<InvoiceEditorScreenProps> = ({
                   onChange={(e) => setOverrideCurrencyCode(e.target.value)}
                   className={`w-full p-2.5 rounded-xl text-xs border focus:outline-none ${isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
                 >
-                  <option value="USD">USD ($)</option>
-                  <option value="INR">INR (₹)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="GBP">GBP (£)</option>
-                  <option value="JPY">JPY (¥)</option>
-                  <option value="KRW">KRW (₩)</option>
-                  <option value="CAD">CAD (C$)</option>
-                  <option value="AUD">AUD (A$)</option>
-                  <option value="AED">AED (UAE)</option>
-                  <option value="SAR">SAR (KSA)</option>
-                  <option value="KWD">KWD (Kuwait - 3 dec)</option>
-                  <option value="BHD">BHD (Bahrain - 3 dec)</option>
-                  <option value="OMR">OMR (Oman - 3 dec)</option>
-                  <option value="JOD">JOD (Jordan - 3 dec)</option>
-                  <option value="TND">TND (Tunisia - 3 dec)</option>
+                  {SUPPORTED_CURRENCIES.map((preset) => (
+                    <option key={preset.code} value={preset.code}>
+                      {preset.label}
+                    </option>
+                  ))}
+                  {!findCurrencyPreset(overrideCurrencyCode) && overrideCurrencyCode && (
+                    <option value={overrideCurrencyCode}>
+                      {overrideCurrencyCode} ({activeCurrencySymbol})
+                    </option>
+                  )}
                 </select>
               </div>
             </div>
@@ -1243,6 +1289,86 @@ export const InvoiceEditorScreen: React.FC<InvoiceEditorScreenProps> = ({
                 className="px-4 py-1.5 accent-btn rounded-xl text-xs font-bold cursor-pointer"
               >
                 Save Client
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Currency Mismatch Conversion Modal */}
+      {presetMismatchState && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setPresetMismatchState(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className={`w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl border p-6 space-y-4 ${isDarkMode ? 'bg-[#0F172A] border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'}`}
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-bold text-sm">
+                  Currency Mismatch ({presetMismatchState.check.presetCurrency.code} &rarr; {presetMismatchState.check.documentCurrency.code})
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Catalog item <span className="font-bold">{presetMismatchState.preset.title}</span> is saved at{' '}
+                  <span className="font-mono font-bold tabular-nums">{presetMismatchState.check.formattedPresetPrice}</span> ({presetMismatchState.check.presetCurrency.code}), while this document is billed in{' '}
+                  <span className="font-bold">{presetMismatchState.check.documentCurrency.code}</span>. Enter the converted unit price to prevent raw minor-unit distortion.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <label className="block font-bold text-slate-500 dark:text-slate-400">
+                Converted Unit Price ({presetMismatchState.check.documentCurrency.code} {presetMismatchState.check.documentCurrency.symbol}) *
+              </label>
+              <input
+                type="text"
+                inputMode={presetMismatchState.check.documentCurrency.decimals === 0 ? 'numeric' : 'decimal'}
+                autoFocus
+                value={presetMismatchState.convertedPriceStr}
+                onChange={(e) =>
+                  setPresetMismatchState({
+                    ...presetMismatchState,
+                    convertedPriceStr: e.target.value,
+                    error: '',
+                  })
+                }
+                placeholder={
+                  presetMismatchState.check.documentCurrency.decimals === 0
+                    ? 'e.g. 500'
+                    : presetMismatchState.check.documentCurrency.decimals === 3
+                      ? 'e.g. 125.000'
+                      : 'e.g. 325.00'
+                }
+                className={`w-full p-2.5 rounded-xl border font-mono tabular-nums focus:outline-none ${isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+              />
+              {presetMismatchState.error && (
+                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                  {presetMismatchState.error}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPresetMismatchState(null)}
+                className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmPresetConversion}
+                className="px-4 py-1.5 accent-btn rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Convert &amp; Add Item
               </button>
             </div>
           </div>

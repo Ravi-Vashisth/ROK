@@ -1,8 +1,38 @@
 param(
-  [switch]$FinalizeBundle
+  [switch]$FinalizeBundle,
+  [switch]$BuildInstaller,
+  [string]$PfxPath = "",
+  [string]$PfxPassword = ""
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Find-SignTool {
+  $candidates = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending
+  if ($candidates -and $candidates.Count -gt 0) {
+    return $candidates[0].FullName
+  }
+  $cmd = Get-Command "signtool.exe" -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  return $null
+}
+
+function Invoke-CodeSignIfConfigured {
+  param([string]$TargetPath)
+  if ([string]::IsNullOrWhiteSpace($PfxPath) -or -not (Test-Path $PfxPath)) {
+    return
+  }
+  $signTool = Find-SignTool
+  if (-not $signTool) {
+    Write-Warning "signtool.exe not found on runner; skipping Authenticode signing for $TargetPath."
+    return
+  }
+  Write-Host "Authenticode signing $TargetPath..."
+  & $signTool sign /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 /f $PfxPath /p $PfxPassword $TargetPath
+  if ($LASTEXITCODE -ne 0) {
+    throw "signtool.exe failed with exit code $LASTEXITCODE for $TargetPath"
+  }
+}
 
 if (-not $FinalizeBundle) {
   $win32WindowPath = "windows\runner\win32_window.cpp"
@@ -38,6 +68,10 @@ if (-not $FinalizeBundle) {
     if ($exeFiles.Count -eq 0) {
       throw "No .exe executable found in $releaseDir!"
     }
+    foreach ($exe in $exeFiles) {
+      Invoke-CodeSignIfConfigured -TargetPath $exe.FullName
+    }
+
     $readmePath = Join-Path $releaseDir "README_RUNTIME.txt"
     $readmeContent = @"
 Offline Billing & Invoicing Desktop Suite (Windows x64)
@@ -50,5 +84,66 @@ Offline Billing & Invoicing Desktop Suite (Windows x64)
 "@
     Set-Content -Path $readmePath -Value $readmeContent -Encoding UTF8
     Write-Host "Bundled Windows runtime guide at $readmePath."
+
+    if ($BuildInstaller) {
+      $isccCmd = Get-Command "iscc.exe" -ErrorAction SilentlyContinue
+      $isccPath = if ($isccCmd) { $isccCmd.Source } elseif (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") { "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" } else { $null }
+      if ($isccPath) {
+        $primaryExe = $exeFiles[0].Name
+        $vcRedistStage = "build\windows\vc_redist.x64.exe"
+        $hasVcRedist = $false
+        try {
+          Write-Host "Fetching Microsoft VC++ 2015-2022 x64 Redistributable for installer bundle..."
+          Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile $vcRedistStage -TimeoutSec 45
+          if ((Test-Path $vcRedistStage) -and ((Get-Item $vcRedistStage).Length -gt 1000000)) {
+            $hasVcRedist = $true
+          }
+        } catch {
+          Write-Warning "Could not download vc_redist.x64.exe ($_); building Inno Setup installer without bundled redistributable."
+        }
+
+        $vcFilesLine = if ($hasVcRedist) { "Source: `"$((Resolve-Path $vcRedistStage).Path)`"; DestDir: `"{tmp}`"; Flags: deleteafterinstall" } else { "" }
+        $vcRunLine = if ($hasVcRedist) { "Filename: `"{tmp}\vc_redist.x64.exe`"; Parameters: `"/install /quiet /norestart`"; StatusMsg: `"Installing Microsoft Visual C++ Runtime...`"; Flags: waituntilterminated" } else { "" }
+        $releaseAbs = (Resolve-Path $releaseDir).Path
+        $outputAbs = (Resolve-Path ".").Path
+        $issPath = "build\windows\billing_app_installer.iss"
+        $issContent = @"
+[Setup]
+AppName=Offline Billing Suite
+AppVersion=1.0.0
+DefaultDirName={autopf}\OfflineBillingSuite
+DefaultGroupName=Offline Billing Suite
+OutputDir=$outputAbs
+OutputBaseFilename=billing_app_windows_setup
+Compression=lzma2
+SolidCompression=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=lowest
+
+[Files]
+Source: "$releaseAbs\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+$vcFilesLine
+
+[Icons]
+Name: "{group}\Offline Billing Suite"; Filename: "{app}\$primaryExe"
+Name: "{autodesktop}\Offline Billing Suite"; Filename: "{app}\$primaryExe"
+
+[Run]
+$vcRunLine
+Filename: "{app}\$primaryExe"; Description: "Launch Offline Billing Suite"; Flags: nowait postinstall skipifsilent
+"@
+        Set-Content -Path $issPath -Value $issContent -Encoding UTF8
+        & $isccPath $issPath
+        if ($LASTEXITCODE -eq 0 -and (Test-Path "billing_app_windows_setup.exe")) {
+          Invoke-CodeSignIfConfigured -TargetPath (Resolve-Path "billing_app_windows_setup.exe").Path
+          Write-Host "Generated Windows installer: billing_app_windows_setup.exe"
+        } else {
+          Write-Warning "Inno Setup compilation failed; portable zip package remains available."
+        }
+      } else {
+        Write-Host "ISCC.exe not installed on runner; skipping optional Inno Setup installer."
+      }
+    }
   }
 }

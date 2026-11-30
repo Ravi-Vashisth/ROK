@@ -7,6 +7,7 @@ import {
   getCurrencyDecimals,
   resolveEffectiveCurrency,
 } from '../../billingRules';
+import { extractMediaKey, getMedia, isMediaPointer } from '../../mediaStore';
 
 interface ExpensesTabProps {
   expenses: any[];
@@ -34,6 +35,8 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [previewExpense, setPreviewExpense] = useState<any | null>(null);
+  const [resolvedPreviewReceipt, setResolvedPreviewReceipt] = useState<string>('');
+  const [isLoadingPreviewReceipt, setIsLoadingPreviewReceipt] = useState<boolean>(false);
   const LEDGER_THRESHOLD = 60;
   const LEDGER_PAGE_SIZE = 50;
   const [visibleCount, setVisibleCount] = useState<number>(LEDGER_PAGE_SIZE);
@@ -41,6 +44,42 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
   useEffect(() => {
     setVisibleCount(LEDGER_PAGE_SIZE);
   }, [searchQuery, categoryFilter]);
+
+  useEffect(() => {
+    if (!previewExpense) {
+      setResolvedPreviewReceipt('');
+      setIsLoadingPreviewReceipt(false);
+      return;
+    }
+    const raw = String(previewExpense.receipt_base64 || '');
+    if (!raw) {
+      setResolvedPreviewReceipt('');
+      setIsLoadingPreviewReceipt(false);
+      return;
+    }
+    if (!isMediaPointer(raw)) {
+      setResolvedPreviewReceipt(raw);
+      setIsLoadingPreviewReceipt(false);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingPreviewReceipt(true);
+    setResolvedPreviewReceipt('');
+    getMedia(extractMediaKey(raw))
+      .then((loaded) => {
+        if (cancelled) return;
+        setResolvedPreviewReceipt(loaded ?? '');
+        setIsLoadingPreviewReceipt(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setResolvedPreviewReceipt('');
+        setIsLoadingPreviewReceipt(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewExpense]);
 
   useEffect(() => {
     if (!previewExpense) return;
@@ -314,22 +353,22 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
               </button>
             </div>
 
-            {previewExpense.receipt_base64?.startsWith('idb://') ? (
+            {isLoadingPreviewReceipt ? (
               <p className="text-xs text-slate-400">Loading receipt preview from local storage...</p>
-            ) : previewExpense.receipt_base64?.startsWith('data:image') ? (
+            ) : resolvedPreviewReceipt.startsWith('data:image') ? (
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-slate-900 flex items-center justify-center p-2">
                 <img
-                  src={previewExpense.receipt_base64}
+                  src={resolvedPreviewReceipt}
                   alt={previewExpense.receipt_name || 'Expense receipt'}
                   className="max-h-72 object-contain rounded-lg"
                 />
               </div>
-            ) : previewExpense.receipt_base64?.startsWith('data:application/pdf') ? (
+            ) : resolvedPreviewReceipt.startsWith('data:application/pdf') ? (
               <div className={`p-6 rounded-xl border text-center space-y-2 ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                 <FileText className="w-10 h-10 text-rose-500 mx-auto" />
                 <p className="text-xs font-bold">PDF Receipt Document Attached</p>
                 <a
-                  href={previewExpense.receipt_base64}
+                  href={resolvedPreviewReceipt}
                   download={previewExpense.receipt_name || 'receipt.pdf'}
                   className="inline-flex px-3 py-1.5 rounded-xl accent-btn text-xs font-bold transition"
                 >

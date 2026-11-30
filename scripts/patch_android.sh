@@ -28,7 +28,7 @@ if [ -f "android/gradle.properties" ]; then
   fi
 fi
 
-# 3. Patch compileSdk = 36 and lintOptions idempotently in android/app/build.gradle & build.gradle.kts
+# 3. Patch compileSdk = 36, lintOptions, and optional key.properties release signing idempotently in android/app/build.gradle & build.gradle.kts
 if [ -f "android/app/build.gradle" ]; then
   sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/g' android/app/build.gradle || true
   sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/g' android/app/build.gradle || true
@@ -40,8 +40,34 @@ if [ -f "android/app/build.gradle" ]; then
 // BILLING_APP_ANDROID_LINT_PATCH
 android {
     lintOptions {
-        checkReleaseBuilds false
         abortOnError false
+        disable 'InvalidPackage', 'MissingTranslation', 'ExtraTranslation'
+    }
+}
+EOF
+  fi
+  if ! grep -q "BILLING_APP_RELEASE_SIGNING" android/app/build.gradle; then
+    cat << 'EOF' >> android/app/build.gradle
+
+// BILLING_APP_RELEASE_SIGNING
+def billingKeystorePropsFile = rootProject.file("key.properties")
+if (billingKeystorePropsFile.exists()) {
+    def billingKeystoreProps = new Properties()
+    billingKeystoreProps.load(new FileInputStream(billingKeystorePropsFile))
+    android {
+        signingConfigs {
+            release {
+                keyAlias billingKeystoreProps.getProperty("keyAlias")
+                keyPassword billingKeystoreProps.getProperty("keyPassword")
+                storeFile rootProject.file(billingKeystoreProps.getProperty("storeFile"))
+                storePassword billingKeystoreProps.getProperty("storePassword")
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig signingConfigs.release
+            }
+        }
     }
 }
 EOF
@@ -57,36 +83,57 @@ if [ -f "android/app/build.gradle.kts" ]; then
 // BILLING_APP_ANDROID_LINT_PATCH
 android {
     lint {
-        checkReleaseBuilds = false
         abortOnError = false
+        disable += listOf("InvalidPackage", "MissingTranslation", "ExtraTranslation")
+    }
+}
+EOF
+  fi
+  if ! grep -q "BILLING_APP_RELEASE_SIGNING" android/app/build.gradle.kts; then
+    cat << 'EOF' >> android/app/build.gradle.kts
+
+// BILLING_APP_RELEASE_SIGNING
+val billingKeystorePropsFile = rootProject.file("key.properties")
+if (billingKeystorePropsFile.exists()) {
+    val billingKeystoreProps = java.util.Properties()
+    java.io.FileInputStream(billingKeystorePropsFile).use { billingKeystoreProps.load(it) }
+    android {
+        signingConfigs {
+            create("release") {
+                keyAlias = billingKeystoreProps.getProperty("keyAlias")
+                keyPassword = billingKeystoreProps.getProperty("keyPassword")
+                val storeFilePath = billingKeystoreProps.getProperty("storeFile")?.trim()
+                if (!storeFilePath.isNullOrEmpty()) {
+                    storeFile = rootProject.file(storeFilePath)
+                }
+                storePassword = billingKeystoreProps.getProperty("storePassword")
+            }
+        }
+        buildTypes {
+            getByName("release") {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 }
 EOF
   fi
 fi
 
-# 4. Force all subprojects (file_picker, url_launcher_android, etc.) to compileSdk 36 & disable lintVital idempotently
+# 4. Force all subprojects (file_picker, url_launcher_android, etc.) to compileSdk 36 & targeted lint idempotently
 if [ -f "android/build.gradle" ]; then
   if ! grep -q "BILLING_APP_SUBPROJECT_SDK_PATCH" android/build.gradle; then
     cat << 'EOF' >> android/build.gradle
 
 // BILLING_APP_SUBPROJECT_SDK_PATCH
-allprojects {
-    tasks.configureEach { task ->
-        if (task.name.toLowerCase().contains("lintvital")) {
-            task.enabled = false
-        }
-    }
-}
-
 subprojects {
     def configProject = { p ->
         if (p.hasProperty("android")) {
             p.android {
                 compileSdkVersion 36
                 lintOptions {
-                    checkReleaseBuilds false
                     abortOnError false
+                    disable 'InvalidPackage', 'MissingTranslation', 'ExtraTranslation'
                 }
             }
         }
@@ -108,30 +155,27 @@ if [ -f "android/build.gradle.kts" ]; then
     cat << 'EOF' >> android/build.gradle.kts
 
 // BILLING_APP_SUBPROJECT_SDK_PATCH
-allprojects {
-    tasks.configureEach {
-        if (name.contains("lintVital", ignoreCase = true)) {
-            enabled = false
-        }
-    }
-}
-
 subprojects {
-    val configProject: Project.() -> Unit = {
+    val applySubprojectAndroidPatch: Project.() -> Unit = {
         val androidExt = extensions.findByName("android")
         if (androidExt != null) {
             try {
-                val method = androidExt.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
-                method.invoke(androidExt, 36)
-            } catch (_: Exception) {}
+                androidExt.javaClass.getMethod("setCompileSdk", Int::class.javaPrimitiveType).invoke(androidExt, 36)
+            } catch (_: Exception) {
+                try {
+                    androidExt.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType).invoke(androidExt, 36)
+                } catch (_: Exception) {}
+            }
         }
     }
+    plugins.withId("com.android.library") {
+        applySubprojectAndroidPatch()
+    }
+    plugins.withId("com.android.application") {
+        applySubprojectAndroidPatch()
+    }
     if (state.executed) {
-        configProject()
-    } else {
-        afterEvaluate {
-            configProject()
-        }
+        applySubprojectAndroidPatch()
     }
 }
 EOF

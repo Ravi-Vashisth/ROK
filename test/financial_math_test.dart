@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' hide Row;
 
 import 'package:billing_app/core/database/database_provider.dart';
@@ -2379,6 +2381,399 @@ void main() {
         ),
       );
       expect(bytes, isNotEmpty);
+    });
+  });
+
+  group('Group 18: P0 Hardening — DB Migration, Cross-Currency Presets & Lazy Receipts', () {
+    test('migrateLegacyDatabaseFile safely checkpoints and migrates legacy SQLite DB once without overwriting target', () async {
+      final tempRoot = await Directory.systemTemp.createTemp('billing_db_migration_test_');
+      try {
+        final legacyDir = Directory(p.join(tempRoot.path, 'Documents'));
+        final supportDir = Directory(p.join(tempRoot.path, 'ApplicationSupport'));
+        await legacyDir.create(recursive: true);
+
+        final legacyDbPath = p.join(legacyDir.path, 'billing_local.db');
+        final legacyDb = sqlite3.open(legacyDbPath);
+        try {
+          initializeLocalSchema(legacyDb);
+          legacyDb.execute(
+            '''
+            INSERT INTO clients (id, name, created_at, updated_at)
+            VALUES (?, ?, ?, ?)
+            ''',
+            ['c-migrated', 'Migrated Legacy Client', '2026-11-24T00:00:00Z', '2026-11-24T00:00:00Z'],
+          );
+        } finally {
+          legacyDb.dispose();
+        }
+
+        final migrated = await migrateLegacyDatabaseFile(
+          legacyDir: legacyDir,
+          targetDir: supportDir,
+        );
+        expect(migrated, isTrue);
+
+        final targetDbPath = p.join(supportDir.path, 'billing_local.db');
+        expect(File(targetDbPath).existsSync(), isTrue);
+        expect(File(legacyDbPath).existsSync(), isFalse);
+        expect(File('$legacyDbPath.migrated.bak').existsSync(), isTrue);
+
+        final targetDb = sqlite3.open(targetDbPath);
+        try {
+          final rows = targetDb.select("SELECT name FROM clients WHERE id = 'c-migrated'");
+          expect(rows.length, equals(1));
+          expect(rows.first['name'], equals('Migrated Legacy Client'));
+          targetDb.execute(
+            '''
+            INSERT INTO clients (id, name, created_at, updated_at)
+            VALUES (?, ?, ?, ?)
+            ''',
+            ['c-post-migration', 'Support Exclusive Client', '2026-11-25T00:00:00Z', '2026-11-25T00:00:00Z'],
+          );
+        } finally {
+          targetDb.dispose();
+        }
+
+        // Second run must be a no-op so target changes are never overwritten
+        final secondAttempt = await migrateLegacyDatabaseFile(
+          legacyDir: legacyDir,
+          targetDir: supportDir,
+        );
+        expect(secondAttempt, isFalse);
+
+        final verifyDb = sqlite3.open(targetDbPath);
+        try {
+          final postRows = verifyDb.select("SELECT name FROM clients WHERE id = 'c-post-migration'");
+          expect(postRows.length, equals(1));
+        } finally {
+          verifyDb.dispose();
+        }
+      } finally {
+        if (tempRoot.existsSync()) {
+          await tempRoot.delete(recursive: true);
+        }
+      }
+    });
+
+    test('checkCatalogPresetCurrency detects currency mismatches across 0, 2, and 3 decimal currencies', () {
+      final matchRes = checkCatalogPresetCurrency(
+        presetUnitPriceUnits: 150000,
+        presetCurrencyCode: 'USD',
+        presetCurrencyDecimals: 2,
+        docCurrencyCode: 'USD',
+        docCurrencySymbol: '\$',
+        docCurrencyDecimals: 2,
+      );
+      expect(matchRes.isMismatch, isFalse);
+      expect(matchRes.formattedPresetPrice, equals('\$1,500.00'));
+
+      final legacyRes = checkCatalogPresetCurrency(
+        presetUnitPriceUnits: 50000,
+        presetCurrencyCode: '',
+        docCurrencyCode: 'JPY',
+        docCurrencySymbol: '¥',
+        docCurrencyDecimals: 0,
+      );
+      expect(legacyRes.isMismatch, isFalse);
+      expect(legacyRes.presetCurrency.code, equals('JPY'));
+      expect(legacyRes.formattedPresetPrice, equals('¥50,000'));
+
+      final jpyIntoUsd = checkCatalogPresetCurrency(
+        presetUnitPriceUnits: 50000,
+        presetCurrencyCode: 'JPY',
+        presetCurrencyDecimals: 0,
+        docCurrencyCode: 'USD',
+        docCurrencySymbol: '\$',
+        docCurrencyDecimals: 2,
+      );
+      expect(jpyIntoUsd.isMismatch, isTrue);
+      expect(jpyIntoUsd.presetCurrency.decimals, equals(0));
+      expect(jpyIntoUsd.documentCurrency.decimals, equals(2));
+      expect(jpyIntoUsd.formattedPresetPrice, equals('¥50,000'));
+
+      final kwdIntoEur = checkCatalogPresetCurrency(
+        presetUnitPriceUnits: 125500,
+        presetCurrencyCode: 'KWD',
+        presetCurrencyDecimals: 3,
+        docCurrencyCode: 'EUR',
+        docCurrencySymbol: '€',
+        docCurrencyDecimals: 2,
+      );
+      expect(kwdIntoEur.isMismatch, isTrue);
+      expect(kwdIntoEur.presetCurrency.decimals, equals(3));
+      expect(kwdIntoEur.formattedPresetPrice, equals('KWD125.500'));
+    });
+
+    test('ExpensesNotifier omits large base64 blobs from state while preserving lazy fetch, update preservation, and BackupService export', () {
+      final db = sqlite3.openInMemory();
+      try {
+        initializeLocalSchema(db);
+        const receiptBlob = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+        final notifier = ExpensesNotifier(db);
+        notifier.addExpense(
+          category: 'Hardware',
+          vendor: 'Cloud Compute Hardware',
+          amountCents: 25000,
+          taxCents: 2500,
+          expenseDate: '2026-11-24',
+          receiptBase64: receiptBlob,
+          receiptName: 'hardware_receipt.png',
+        );
+
+        expect(notifier.state.length, equals(1));
+        final loaded = notifier.state.first;
+        // RAM state contains metadata + hasReceipt flag ONLY
+        expect(loaded.hasReceipt, isTrue);
+        expect(loaded.receiptName, equals('hardware_receipt.png'));
+        expect(loaded.receiptBase64, isEmpty);
+
+        // On-demand fetch retrieves full base64 receipt
+        expect(notifier.getExpenseReceiptBase64(loaded.id), equals(receiptBlob));
+
+        // Updating text metadata with preserveExistingReceipt retains SQLite receipt intact
+        notifier.updateExpense(
+          id: loaded.id,
+          category: 'Hardware',
+          vendor: 'Cloud Compute Hardware Ltd',
+          amountCents: 26000,
+          taxCents: 2600,
+          expenseDate: '2026-11-24',
+          preserveExistingReceipt: true,
+        );
+        expect(notifier.state.first.hasReceipt, isTrue);
+        expect(notifier.state.first.receiptBase64, isEmpty);
+        expect(notifier.getExpenseReceiptBase64(loaded.id), equals(receiptBlob));
+
+        // Full backup export reads SQLite directly and includes full receipt_base64
+        final backup = BackupService.exportDatabaseToJson(db);
+        final exportedExpenses = backup['expenses'] as List<dynamic>;
+        expect(exportedExpenses.length, equals(1));
+        expect(
+          (exportedExpenses.first as Map<String, dynamic>)['receipt_base64'],
+          equals(receiptBlob),
+        );
+      } finally {
+        db.dispose();
+      }
+    });
+  });
+
+  group('Group 22: P1 Hardening — PDF Estimate Parity, Statement ColumnWidths & SQLite Busy Timeout', () {
+    test('initializeLocalSchema configures PRAGMA busy_timeout = 5000', () {
+      final db = sqlite3.openInMemory();
+      try {
+        initializeLocalSchema(db);
+        final rows = db.select('PRAGMA busy_timeout;');
+        expect(rows, isNotEmpty);
+        expect(rows.first.values.first, equals(5000));
+      } finally {
+        db.dispose();
+      }
+    });
+
+    test('InvoicePdfService.generateEstimatePdf & buildEstimatePrintableHtml include phone, address, and line SAC/HSN', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const estimate = EstimateRecord(
+        id: 'est-p1',
+        clientId: 'cli-p1',
+        clientName: 'Tokyo Kaihatsu KK',
+        estimateNumber: 'EST-0042',
+        subtotalCents: 150000,
+        taxCents: 15000,
+        totalCents: 165000,
+        status: 'PENDING',
+        issueDate: '2026-11-25',
+        expiryDate: '2026-12-25',
+        currencyCode: 'JPY',
+        currencySymbol: '¥',
+        currencyDecimals: 0,
+        createdAt: '2026-11-25T00:00:00Z',
+      );
+      const items = [
+        EstimateItem(
+          id: 'ei-1',
+          estimateId: 'est-p1',
+          description: 'Cloud Migration Blueprint',
+          sacHsn: '998314',
+          quantity: 1,
+          unitPriceCents: 150000,
+          taxRatePercentage: 10,
+          taxCents: 15000,
+          totalCents: 150000,
+          createdAt: '2026-11-25T00:00:00Z',
+        ),
+      ];
+      const client = Client(
+        id: 'cli-p1',
+        name: 'Tokyo Kaihatsu KK',
+        email: 'ap@kaihatsu.jp',
+        phone: '+81 3 5555 0199',
+        address: '1-1 Marunouchi, Chiyoda-ku',
+        taxId: 'T1234567890123',
+        createdAt: '2026-11-25T00:00:00Z',
+      );
+      const profile = BusinessProfile(
+        id: 'default',
+        businessName: 'Studio Atlas LLC',
+        email: 'hello@atlas.dev',
+        phone: '+1 415 555 0100',
+        address: '500 Howard St, San Francisco, CA',
+        taxId: 'US-998877',
+        paymentDetails: 'ACH Routing 121000358',
+        currencySymbol: '¥',
+        currencyCode: 'JPY',
+        currencyDecimals: 0,
+      );
+
+      final pdfBytes = await InvoicePdfService.generateEstimatePdf(
+        estimate: estimate,
+        items: items,
+        client: client,
+        businessProfile: profile,
+      );
+      expect(pdfBytes.length, greaterThan(500));
+
+      final html = InvoicePdfService.buildEstimatePrintableHtml(
+        estimate: estimate,
+        items: items,
+        client: client,
+        businessProfile: profile,
+      );
+      expect(html, contains('+1 415 555 0100'));
+      expect(html, contains('500 Howard St, San Francisco, CA'));
+      expect(html, contains('+81 3 5555 0199'));
+      expect(html, contains('1-1 Marunouchi, Chiyoda-ku'));
+      expect(html, contains('998314'));
+    });
+
+    test('InvoicePdfService.generateStatementPdf renders fixed-width table with long invoice numbers cleanly', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const client = Client(
+        id: 'cli-stmt',
+        name: 'Nordic Systems AB',
+        email: 'finance@nordic.se',
+        phone: '+46 8 555 0123',
+        address: 'Kungsgatan 12, Stockholm',
+        taxId: 'SE556012345601',
+        createdAt: '2026-11-25T00:00:00Z',
+      );
+      const profile = BusinessProfile(
+        id: 'default',
+        businessName: 'Studio Atlas LLC',
+        email: 'hello@atlas.dev',
+        phone: '+1 415 555 0100',
+        address: '500 Howard St, San Francisco',
+        taxId: 'US-998877',
+        paymentDetails: 'IBAN DE89370400440532013000',
+      );
+      const invoices = [
+        InvoiceRecord(
+          id: 'inv-stmt-1',
+          clientId: 'cli-stmt',
+          clientName: 'Nordic Systems AB',
+          invoiceNumber: 'INV-2026-ENTERPRISE-000199',
+          subtotalCents: 250000,
+          taxCents: 0,
+          totalCents: 250000,
+          paidCents: 100000,
+          balanceDueCents: 150000,
+          status: 'PARTIALLY_PAID',
+          issueDate: '2026-10-01',
+          dueDate: '2026-10-31',
+          paymentTerms: 'Net 30 Days',
+          currencyCode: 'USD',
+          currencySymbol: '\$',
+          currencyDecimals: 2,
+          createdAt: '2026-10-01T00:00:00Z',
+        ),
+      ];
+
+      final pdfBytes = await InvoicePdfService.generateStatementPdf(
+        client: client,
+        invoices: invoices,
+        businessProfile: profile,
+      );
+      expect(pdfBytes.length, greaterThan(500));
+    });
+  });
+
+  group('Group 23: P2 Currency Centralization (VND/CLP) & DRAFT/VOID PDF Rules', () {
+    test('supportedCurrencies includes all 17 presets including VND and CLP and matches decimal/symbol helpers', () {
+      expect(supportedCurrencies.length, equals(17));
+      final codes = supportedCurrencies.map((c) => c.code).toSet();
+      expect(codes.contains('VND'), isTrue);
+      expect(codes.contains('CLP'), isTrue);
+
+      for (final preset in supportedCurrencies) {
+        expect(getCurrencyDecimals(preset.code), equals(preset.decimals));
+        expect(currencySymbolForCode(preset.code), equals(preset.symbol));
+        expect(findCurrencyPreset(preset.code.toLowerCase())?.code, equals(preset.code));
+      }
+
+      expect(findCurrencyPreset('vnd')?.symbol, equals('₫'));
+      expect(findCurrencyPreset('vnd')?.decimals, equals(0));
+      expect(findCurrencyPreset('clp')?.decimals, equals(0));
+      expect(findCurrencyPreset('UNKNOWN_LEGACY'), isNull);
+    });
+
+    test('InvoicePdfService.generateInvoicePdf renders DRAFT and VOID invoices cleanly even with paymentQrPayload configured', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const client = Client(
+        id: 'cli-qr-guard',
+        name: 'Saigon Ventures',
+        email: 'ap@saigon.vn',
+        createdAt: '2026-11-29T00:00:00Z',
+      );
+      const profile = BusinessProfile(
+        id: 'default',
+        businessName: 'Studio Atlas LLC',
+        email: 'hello@atlas.dev',
+        paymentDetails: 'Bank transfer only',
+        paymentQrPayload: 'merchant@upi',
+        currencyCode: 'VND',
+        currencySymbol: '₫',
+        currencyDecimals: 0,
+      );
+      const items = [
+        InvoiceItem(
+          id: 'ii-draft-1',
+          invoiceId: 'inv-draft-qr',
+          description: 'Architecture Review',
+          quantity: 1,
+          unitPriceCents: 2500000,
+          totalCents: 2500000,
+          createdAt: '2026-11-29T00:00:00Z',
+        ),
+      ];
+
+      for (final status in const ['DRAFT', 'VOID']) {
+        final pdfBytes = await InvoicePdfService.generateInvoicePdf(
+          invoice: InvoiceRecord(
+            id: 'inv-$status',
+            clientId: 'cli-qr-guard',
+            clientName: 'Saigon Ventures',
+            invoiceNumber: 'INV-$status-1',
+            subtotalCents: 2500000,
+            taxCents: 0,
+            totalCents: 2500000,
+            paidCents: 0,
+            balanceDueCents: 2500000,
+            status: status,
+            issueDate: '2026-11-29',
+            dueDate: '2026-11-29',
+            paymentTerms: 'Due on Receipt',
+            currencyCode: 'VND',
+            currencySymbol: '₫',
+            currencyDecimals: 0,
+            createdAt: '2026-11-29T00:00:00Z',
+          ),
+          items: items,
+          payments: const [],
+          client: client,
+          businessProfile: profile,
+        );
+        expect(pdfBytes.length, greaterThan(500));
+      }
     });
   });
 }

@@ -10,6 +10,96 @@ import 'package:billing_app/features/business_profile/providers/business_profile
 import 'package:billing_app/features/expenses/models/expense_record.dart';
 import 'package:billing_app/features/expenses/providers/expenses_provider.dart';
 
+Future<MapEntry<String, String>?> _pickValidatedReceipt(BuildContext context) async {
+  try {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'pdf'],
+      withData: false,
+    );
+    if (!context.mounted) return null;
+    if (result == null || result.files.isEmpty) return null;
+
+    final picked = result.files.single;
+    const maxMb = maxAttachmentSizeBytes ~/ (1024 * 1024);
+    if (picked.size > maxAttachmentSizeBytes) {
+      final dangerTone =
+          AppSemanticColors.resolve(Theme.of(context).brightness, SemanticStatus.danger);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'File exceeds maximum allowed size of $maxMb MB.',
+            style: TextStyle(color: dangerTone.text),
+          ),
+          backgroundColor: dangerTone.background,
+        ),
+      );
+      return null;
+    }
+
+    List<int>? bytes;
+    if (picked.path != null) {
+      final file = File(picked.path!);
+      final fileLength = await file.length();
+      if (!context.mounted) return null;
+      if (fileLength > maxAttachmentSizeBytes) {
+        final dangerTone =
+            AppSemanticColors.resolve(Theme.of(context).brightness, SemanticStatus.danger);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'File exceeds maximum allowed size of $maxMb MB.',
+              style: TextStyle(color: dangerTone.text),
+            ),
+            backgroundColor: dangerTone.background,
+          ),
+        );
+        return null;
+      }
+      bytes = await file.readAsBytes();
+      if (!context.mounted) return null;
+    } else {
+      bytes = picked.bytes;
+    }
+    if (bytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not read the selected receipt file.')),
+      );
+      return null;
+    }
+
+    final validation = validateUploadedFileBytes(
+      bytes: bytes,
+      filename: picked.name,
+      allowPdf: true,
+    );
+    if (!validation.isValid || validation.mimeType == null) {
+      final dangerTone =
+          AppSemanticColors.resolve(Theme.of(context).brightness, SemanticStatus.danger);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            validation.errorMessage ?? 'Invalid receipt file selected.',
+            style: TextStyle(color: dangerTone.text),
+          ),
+          backgroundColor: dangerTone.background,
+        ),
+      );
+      return null;
+    }
+
+    final dataUri = 'data:${validation.mimeType};base64,${base64Encode(bytes)}';
+    return MapEntry(picked.name, dataUri);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('File selection error: $e')),
+      );
+    }
+    return null;
+  }
+}
+
 class ExpensesTab extends ConsumerStatefulWidget {
   const ExpensesTab({super.key});
 
@@ -60,52 +150,12 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
   }
 
   Future<void> _pickReceiptFile() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'pdf'],
-        withData: true,
-      );
-      if (result == null || result.files.isEmpty) return;
-
-      final picked = result.files.single;
-      final bytes = picked.bytes ??
-          (picked.path != null ? await File(picked.path!).readAsBytes() : null);
-      if (!mounted) return;
-      if (bytes == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not read the selected receipt file.')),
-        );
-        return;
-      }
-
-      final validation = validateUploadedFileBytes(
-        bytes: bytes,
-        filename: picked.name,
-        allowPdf: true,
-      );
-      if (!validation.isValid || validation.mimeType == null) {
-        final dangerTone = AppSemanticColors.resolve(Theme.of(context).brightness, SemanticStatus.danger);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(validation.errorMessage ?? 'Invalid receipt file selected.', style: TextStyle(color: dangerTone.text)),
-            backgroundColor: dangerTone.background,
-          ),
-        );
-        return;
-      }
-
-      setState(() {
-        _receiptBase64 = 'data:${validation.mimeType};base64,${base64Encode(bytes)}';
-        _receiptName = picked.name;
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('File selection error: $e')),
-        );
-      }
-    }
+    final picked = await _pickValidatedReceipt(context);
+    if (!mounted || picked == null) return;
+    setState(() {
+      _receiptName = picked.key;
+      _receiptBase64 = picked.value;
+    });
   }
 
   Future<void> _pickDate(TextEditingController controller) async {
@@ -217,6 +267,9 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
 
   void _showReceiptDialog(BuildContext context, ExpenseRecord item) {
     final colorScheme = Theme.of(context).colorScheme;
+    final receiptData = item.receiptBase64.isNotEmpty
+        ? item.receiptBase64
+        : ref.read(expensesProvider.notifier).getExpenseReceiptBase64(item.id);
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
@@ -251,10 +304,10 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
                       style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                     ),
                   ),
-                if (item.receiptBase64.startsWith('data:image')) ...[
+                if (receiptData.startsWith('data:image')) ...[
                   (() {
                     try {
-                      final decoded = base64Decode(item.receiptBase64.split(',').last);
+                      final decoded = base64Decode(receiptData.split(',').last);
                       return ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: ConstrainedBox(
@@ -266,7 +319,7 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
                       return const Text('Unable to decode stored receipt image.');
                     }
                   })(),
-                ] else if (item.receiptBase64.startsWith('data:application/pdf')) ...[
+                ] else if (receiptData.startsWith('data:application/pdf')) ...[
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
@@ -623,107 +676,162 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
                       side: BorderSide(color: theme.dividerColor),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: warningTone.background,
-                        child: Icon(Icons.receipt, color: warningTone.icon, size: 18),
-                      ),
-                      title: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text('${item.vendor} (${item.category})', style: const TextStyle(fontWeight: FontWeight.bold)),
-                          if (isForeign)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                resolved.code,
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: colorScheme.onSurfaceVariant),
-                              ),
-                            ),
-                          if (item.hasReceipt)
-                            InkWell(
-                              onTap: () => _showReceiptDialog(context, item),
-                              borderRadius: BorderRadius.circular(6),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: LayoutBuilder(
+                        builder: (context, rowConstraints) {
+                          final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+                          final stackTrailing = rowConstraints.maxWidth < 460 || textScale > 1.3;
+                          final leadingAvatar = CircleAvatar(
+                            backgroundColor: warningTone.background,
+                            child: Icon(Icons.receipt, color: warningTone.icon, size: 18),
+                          );
+                          final titleWrap = Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text('${item.vendor} (${item.category})', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              if (isForeign)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    resolved.code,
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: colorScheme.onSurfaceVariant),
+                                  ),
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
+                              if (item.hasReceipt)
+                                InkWell(
+                                  onTap: () => _showReceiptDialog(context, item),
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.primaryContainer,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.attach_file, size: 12, color: colorScheme.onPrimaryContainer),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          'Receipt',
+                                          style: TextStyle(fontSize: 10, color: colorScheme.onPrimaryContainer, fontWeight: FontWeight.bold),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          );
+                          final subtitleWidget = Text(
+                            'Date: ${item.expenseDate}${item.notes.isNotEmpty ? " • ${item.notes}" : ""}',
+                            style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                          );
+                          final amountBlock = Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: stackTrailing ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                formattedTotal,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              if (item.taxCents > 0)
+                                Text(
+                                  'Tax: $formattedTax',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                            ],
+                          );
+                          final actionsRow = Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                onPressed: () => _showEditExpenseDialog(context, item),
+                                tooltip: 'Edit Expense',
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(Icons.delete_outline, color: colorScheme.error, size: 18),
+                                onPressed: () => _confirmDeleteExpense(context, item),
+                                tooltip: 'Delete Expense',
+                              ),
+                            ],
+                          );
+
+                          if (stackTrailing) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(Icons.attach_file, size: 12, color: colorScheme.onPrimaryContainer),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      'Receipt',
-                                      style: TextStyle(fontSize: 10, color: colorScheme.onPrimaryContainer, fontWeight: FontWeight.bold),
+                                    leadingAvatar,
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          titleWrap,
+                                          const SizedBox(height: 4),
+                                          subtitleWidget,
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      subtitle: Text(
-                        'Date: ${item.expenseDate}${item.notes.isNotEmpty ? " • ${item.notes}" : ""}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 120),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  formattedTotal,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                    fontFeatures: [FontFeature.tabularFigures()],
-                                  ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Flexible(child: amountBlock),
+                                    actionsRow,
+                                  ],
                                 ),
-                                if (item.taxCents > 0)
-                                  Text(
-                                    'Tax: $formattedTax',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: colorScheme.onSurfaceVariant,
-                                      fontFeatures: const [FontFeature.tabularFigures()],
-                                    ),
-                                  ),
                               ],
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            onPressed: () => _showEditExpenseDialog(context, item),
-                            tooltip: 'Edit Expense',
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(Icons.delete_outline, color: colorScheme.error, size: 18),
-                            onPressed: () => _confirmDeleteExpense(context, item),
-                            tooltip: 'Delete Expense',
-                          ),
-                        ],
+                            );
+                          }
+
+                          return Row(
+                            children: [
+                              leadingAvatar,
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    titleWrap,
+                                    const SizedBox(height: 4),
+                                    subtitleWidget,
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 140),
+                                child: amountBlock,
+                              ),
+                              const SizedBox(width: 4),
+                              actionsRow,
+                            ],
+                          );
+                        },
                       ),
                     ),
                   );
@@ -756,6 +864,7 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
   late String _category;
   late String _receiptBase64;
   late String _receiptName;
+  bool _receiptTouched = false;
 
   static const List<String> _baseCategories = [
     'Software',
@@ -789,7 +898,11 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
     _dateController = TextEditingController(text: widget.expense.expenseDate);
     _notesController = TextEditingController(text: widget.expense.notes);
     _category = widget.expense.category.isNotEmpty ? widget.expense.category : 'Software';
-    _receiptBase64 = widget.expense.receiptBase64;
+    _receiptBase64 = widget.expense.receiptBase64.isNotEmpty
+        ? widget.expense.receiptBase64
+        : (widget.expense.hasReceipt
+            ? ref.read(expensesProvider.notifier).getExpenseReceiptBase64(widget.expense.id)
+            : '');
     _receiptName = widget.expense.receiptName;
   }
 
@@ -804,52 +917,13 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
   }
 
   Future<void> _pickReceipt() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'pdf'],
-        withData: true,
-      );
-      if (result == null || result.files.isEmpty) return;
-
-      final picked = result.files.single;
-      final bytes = picked.bytes ??
-          (picked.path != null ? await File(picked.path!).readAsBytes() : null);
-      if (!mounted) return;
-      if (bytes == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not read the selected receipt file.')),
-        );
-        return;
-      }
-
-      final validation = validateUploadedFileBytes(
-        bytes: bytes,
-        filename: picked.name,
-        allowPdf: true,
-      );
-      if (!validation.isValid || validation.mimeType == null) {
-        final dangerTone = AppSemanticColors.resolve(Theme.of(context).brightness, SemanticStatus.danger);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(validation.errorMessage ?? 'Invalid receipt file selected.', style: TextStyle(color: dangerTone.text)),
-            backgroundColor: dangerTone.background,
-          ),
-        );
-        return;
-      }
-
-      setState(() {
-        _receiptBase64 = 'data:${validation.mimeType};base64,${base64Encode(bytes)}';
-        _receiptName = picked.name;
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('File selection error: $e')),
-        );
-      }
-    }
+    final picked = await _pickValidatedReceipt(context);
+    if (!mounted || picked == null) return;
+    setState(() {
+      _receiptName = picked.key;
+      _receiptBase64 = picked.value;
+      _receiptTouched = true;
+    });
   }
 
   Future<void> _pickDate() async {
@@ -960,36 +1034,43 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
                   decoration: const InputDecoration(labelText: 'Notes / Purpose'),
                 ),
                 const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _pickReceipt,
-                      icon: const Icon(Icons.attach_file, size: 16),
-                      label: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 220),
-                        child: Text(
-                          _receiptName.isNotEmpty
-                              ? 'Receipt: $_receiptName'
-                              : (_receiptBase64.isNotEmpty
-                                  ? 'Replace Attached Receipt'
-                                  : 'Attach Receipt (Image/PDF)'),
-                          overflow: TextOverflow.ellipsis,
+                Builder(
+                  builder: (context) {
+                    final hasReceiptAttachment =
+                        _receiptBase64.isNotEmpty || (!_receiptTouched && widget.expense.hasReceipt);
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _pickReceipt,
+                          icon: const Icon(Icons.attach_file, size: 16),
+                          label: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 220),
+                            child: Text(
+                              _receiptName.isNotEmpty
+                                  ? 'Receipt: $_receiptName'
+                                  : (hasReceiptAttachment
+                                      ? 'Replace Attached Receipt'
+                                      : 'Attach Receipt (Image/PDF)'),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    if (_receiptBase64.isNotEmpty)
-                      TextButton.icon(
-                        onPressed: () => setState(() {
-                          _receiptBase64 = '';
-                          _receiptName = '';
-                        }),
-                        icon: Icon(Icons.close, size: 16, color: Theme.of(context).colorScheme.error),
-                        label: Text('Remove', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                      ),
-                  ],
+                        if (hasReceiptAttachment)
+                          TextButton.icon(
+                            onPressed: () => setState(() {
+                              _receiptBase64 = '';
+                              _receiptName = '';
+                              _receiptTouched = true;
+                            }),
+                            icon: Icon(Icons.close, size: 16, color: Theme.of(context).colorScheme.error),
+                            label: Text('Remove', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -1016,6 +1097,7 @@ class _ExpenseEditDialogState extends ConsumerState<_ExpenseEditDialog> {
                   notes: _notesController.text.trim(),
                   receiptBase64: _receiptBase64,
                   receiptName: _receiptName,
+                  preserveExistingReceipt: !_receiptTouched && _receiptBase64.isEmpty && widget.expense.hasReceipt,
                   currencyCode: resolved.code,
                   currencyDecimals: resolved.decimals,
                 );

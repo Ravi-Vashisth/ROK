@@ -333,6 +333,12 @@ class OfflineEstimatesList extends ConsumerWidget {
                                     builder: (_) => PdfPreviewDialog(
                                       title: 'Estimate ${est.estimateNumber}',
                                       scriptWarning: scriptWarning,
+                                      buildPrintableHtml: () async => InvoicePdfService.buildEstimatePrintableHtml(
+                                        estimate: est,
+                                        items: items,
+                                        client: client,
+                                        businessProfile: businessProfile,
+                                      ),
                                       buildPdf: () => InvoicePdfService.generateEstimatePdf(
                                         estimate: est,
                                         items: items,

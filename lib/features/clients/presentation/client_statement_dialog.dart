@@ -109,92 +109,132 @@ class ClientStatementDialog extends ConsumerWidget {
                 ),
               ],
             ),
-            body: Padding(
-              padding: EdgeInsets.all(isCompactWidth ? 14.0 : 20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final clientCol = Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(client.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                          if (client.email.isNotEmpty) Text('Email: ${client.email}', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
-                          if (client.phone.isNotEmpty) Text('Phone: ${client.phone}', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
-                          if (client.taxId.isNotEmpty) Text('Tax ID: ${client.taxId}', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
-                        ],
-                      );
-                      final summaryBox = Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: theme.dividerColor),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              'Total Invoiced: ${rollup.formattedTotalBilled}',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFeatures: [FontFeature.tabularFigures()]),
-                            ),
-                            Text(
-                              'Total Paid: ${rollup.formattedTotalPaid}',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFeatures: const [FontFeature.tabularFigures()], color: successTone.icon),
-                            ),
-                            const Divider(height: 8),
-                            Text(
-                              'Outstanding Balance: ${rollup.formattedOutstandingBalance}',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                                color: hasDue ? dangerTone.icon : successTone.icon,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-
-                      if (constraints.maxWidth < 560) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            clientCol,
-                            const SizedBox(height: 12),
-                            summaryBox,
-                          ],
-                        );
-                      }
-
-                      return Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: clientCol),
-                          const SizedBox(width: 12),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 300),
-                            child: summaryBox,
-                          ),
-                        ],
-                      );
-                    },
+            body: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    isCompactWidth ? 14.0 : 20.0,
+                    isCompactWidth ? 14.0 : 20.0,
+                    isCompactWidth ? 14.0 : 20.0,
+                    10.0,
                   ),
-                  const SizedBox(height: 20),
-                  const Text('Chronological Invoices & Billing History', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: invoices.isEmpty
-                        ? Center(child: Text('No invoices recorded for this client yet.', style: TextStyle(color: colorScheme.onSurfaceVariant)))
-                        : ListView.separated(
-                            itemCount: invoices.length,
-                            separatorBuilder: (_, __) => const Divider(),
-                            itemBuilder: (context, index) {
-                              final inv = invoices[index];
-                              final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                              return LayoutBuilder(
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final clientCol = Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(client.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                if (client.email.isNotEmpty) Text('Email: ${client.email}', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
+                                if (client.phone.isNotEmpty) Text('Phone: ${client.phone}', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
+                                if (client.taxId.isNotEmpty) Text('Tax ID: ${client.taxId}', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
+                              ],
+                            );
+                            final summaryBox = Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: theme.dividerColor),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    'Total Invoiced: ${rollup.formattedTotalBilled}',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFeatures: [FontFeature.tabularFigures()]),
+                                  ),
+                                  Text(
+                                    'Total Paid: ${rollup.formattedTotalPaid}',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFeatures: const [FontFeature.tabularFigures()], color: successTone.icon),
+                                  ),
+                                  const Divider(height: 8),
+                                  Text(
+                                    'Outstanding Balance: ${rollup.formattedOutstandingBalance}',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                      color: hasDue ? dangerTone.icon : successTone.icon,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+
+                            if (constraints.maxWidth < 560) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  clientCol,
+                                  const SizedBox(height: 12),
+                                  summaryBox,
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: clientCol),
+                                const SizedBox(width: 12),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 300),
+                                  child: summaryBox,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Chronological Invoices & Billing History',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (invoices.isEmpty)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      isCompactWidth ? 14.0 : 20.0,
+                      12.0,
+                      isCompactWidth ? 14.0 : 20.0,
+                      24.0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Center(
+                        child: Text(
+                          'No invoices recorded for this client yet.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      isCompactWidth ? 14.0 : 20.0,
+                      0,
+                      isCompactWidth ? 14.0 : 20.0,
+                      isCompactWidth ? 14.0 : 20.0,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final inv = invoices[index];
+                          final isLast = index == invoices.length - 1;
+                          final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              LayoutBuilder(
                                 builder: (context, rowConstraints) {
                                   final stackAmounts = rowConstraints.maxWidth < 420 || textScale > 1.3;
                                   final badge = CircleAvatar(
@@ -272,12 +312,16 @@ class ClientStatementDialog extends ConsumerWidget {
                                     ),
                                   );
                                 },
-                              );
-                            },
-                          ),
+                              ),
+                              if (!isLast) const Divider(),
+                            ],
+                          );
+                        },
+                        childCount: invoices.length,
+                      ),
+                    ),
                   ),
-                ],
-              ),
+              ],
             ),
           ),
         ),

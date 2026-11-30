@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { FileText, ArrowRightLeft, Trash2, Printer } from 'lucide-react';
 import { formatMoney as formatMoneyUnits, getCurrencyDecimals, matchesDateFilter } from '../../billingRules';
 
@@ -54,6 +54,20 @@ export const OfflineEstimatesList: React.FC<OfflineEstimatesListProps> = ({
     return true;
   });
 
+  const LEDGER_THRESHOLD = 60;
+  const LEDGER_PAGE_SIZE = 50;
+  const [visibleCount, setVisibleCount] = useState(LEDGER_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(LEDGER_PAGE_SIZE);
+  }, [searchQuery, statusFilter, dateFilter]);
+
+  const shouldPaginate = filteredEstimates.length > LEDGER_THRESHOLD;
+  const displayedEstimates = shouldPaginate
+    ? filteredEstimates.slice(0, visibleCount)
+    : filteredEstimates;
+  const remainingCount = filteredEstimates.length - displayedEstimates.length;
+
   if (filteredEstimates.length === 0) {
     return (
       <div className={`p-12 text-center rounded-xl border ${isDarkMode ? 'bg-[#0F172A] border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-500'}`}>
@@ -80,7 +94,7 @@ export const OfflineEstimatesList: React.FC<OfflineEstimatesListProps> = ({
             </tr>
           </thead>
           <tbody className={`divide-y ${isDarkMode ? 'divide-slate-800' : 'divide-slate-100'}`}>
-            {filteredEstimates.map((est) => {
+            {displayedEstimates.map((est) => {
               const isDraft = est.status === 'DRAFT';
               const isConverted = est.status === 'CONVERTED';
 
@@ -157,6 +171,24 @@ export const OfflineEstimatesList: React.FC<OfflineEstimatesListProps> = ({
           </tbody>
         </table>
       </div>
+      {shouldPaginate && remainingCount > 0 && (
+        <div className={`px-4 py-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs ${isDarkMode ? 'border-slate-800 bg-slate-900/40 text-slate-400' : 'border-slate-100 bg-slate-50 text-slate-600'}`}>
+          <span>
+            Showing {displayedEstimates.length} of {filteredEstimates.length} quotes
+          </span>
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + LEDGER_PAGE_SIZE)}
+            className={`px-3 py-1.5 rounded-xl border font-bold text-xs transition cursor-pointer ${
+              isDarkMode
+                ? 'border-slate-700 hover:bg-slate-800 text-slate-200'
+                : 'border-slate-300 hover:bg-white text-slate-700'
+            }`}
+          >
+            Show {Math.min(LEDGER_PAGE_SIZE, remainingCount)} more ({remainingCount} remaining)
+          </button>
+        </div>
+      )}
     </div>
   );
 };

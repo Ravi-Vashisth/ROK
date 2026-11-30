@@ -33,15 +33,32 @@ jobs:
         run: flutter test
       - name: Compile Windows
         run: flutter build windows --release
-      - name: Package Zip
+      - name: Sign, Package Installer & Portable Zip
         shell: powershell
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          pwsh -ExecutionPolicy Bypass -File scripts/patch_windows.ps1 -FinalizeBundle
-          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath billing_app_windows.zip
+          $pfxPath = ""
+          try {
+            if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CERT_PFX_BASE64)) {
+              $pfxPath = Join-Path $env:RUNNER_TEMP "windows_codesign.pfx"
+              [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+            }
+            pwsh -ExecutionPolicy Bypass -File scripts/patch_windows.ps1 -FinalizeBundle -BuildInstaller -PfxPath $pfxPath -PfxPassword $env:WINDOWS_CERT_PASSWORD
+            Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath billing_app_windows.zip -Force
+          } finally {
+            if (-not [string]::IsNullOrWhiteSpace($pfxPath) -and (Test-Path $pfxPath)) {
+              Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+            }
+          }
       - uses: actions/upload-artifact@v4.4.3
         with:
           name: billing-app-windows-x64
-          path: billing_app_windows.zip
+          path: |
+            billing_app_windows.zip
+            billing_app_windows_setup.exe
+          if-no-files-found: error
           retention-days: 7
 
   # =========================================================================
@@ -64,6 +81,25 @@ jobs:
         run: |
           flutter create --platforms=android .
           bash scripts/patch_android.sh
+      - name: Configure Optional Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Decoding Android release keystore from CI secrets..."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+            cat << EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=app/upload-keystore.jks
+          EOF
+          else
+            echo "No Android release keystore secrets set; building default release APK."
+          fi
       - run: flutter pub get
       - name: Analyze Dart Code
         run: flutter analyze
@@ -71,6 +107,38 @@ jobs:
         run: flutter test
       - name: Compile Android APK
         run: flutter build apk --release --split-per-abi
+      - name: Verify 16 KB ELF Page Alignment (arm64-v8a)
+        run: |
+          python3 - << 'PYEOF'
+          import struct, sys, zipfile
+
+          apk_path = 'build/app/outputs/flutter-apk/app-arm64-v8a-release.apk'
+          with zipfile.ZipFile(apk_path, 'r') as zf:
+              so_names = [n for n in zf.namelist() if n.startswith('lib/arm64-v8a/') and n.endswith('.so')]
+              if not so_names:
+                  sys.exit('ERROR: No arm64-v8a .so libraries found in APK.')
+              failures = []
+              for name in so_names:
+                  data = zf.read(name)
+                  if data[:4] != b'\x7fELF' or data[4] != 2:
+                      failures.append(f'{name}: not ELF64')
+                      continue
+                  e_phoff = struct.unpack_from('<Q', data, 32)[0]
+                  e_phentsize, e_phnum = struct.unpack_from('<HH', data, 54)
+                  for idx in range(e_phnum):
+                      off = e_phoff + idx * e_phentsize
+                      p_type = struct.unpack_from('<I', data, off)[0]
+                      if p_type == 1:  # PT_LOAD
+                          p_align = struct.unpack_from('<Q', data, off + 48)[0]
+                          if p_align < 16384:
+                              failures.append(f'{name} PT_LOAD[{idx}] p_align={p_align} (< 16384)')
+              if failures:
+                  sys.exit('16 KB ELF alignment check failed:\n  ' + '\n  '.join(failures))
+              print(f'Verified 16 KB ELF alignment across {len(so_names)} arm64-v8a shared libraries.')
+          PYEOF
+      - name: Cleanup Temporary Keystore Secrets
+        if: always()
+        run: rm -f android/key.properties android/app/upload-keystore.jks
       - uses: actions/upload-artifact@v4.4.3
         with:
           name: billing-app-android
@@ -101,8 +169,54 @@ jobs:
         run: flutter test
       - name: Compile macOS Desktop
         run: flutter build macos --release
-      - name: Package macOS Zip
-        run: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/*.app billing_app_macos.zip
+      - name: Optional Codesign, Notarize & Package macOS Zip
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
+          KEYCHAIN_PATH="$RUNNER_TEMP/macos-build.keychain-db"
+          P12_PATH="$RUNNER_TEMP/macos_cert.p12"
+          cleanup() {
+            rm -f "$P12_PATH"
+            security delete-keychain "$KEYCHAIN_PATH" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          if [ -n "$MACOS_CERTIFICATE_P12" ] && [ -n "$MACOS_CERTIFICATE_PASSWORD" ] && [ -n "$MACOS_SIGNING_IDENTITY" ]; then
+            echo "Importing Developer ID certificate for macOS codesigning..."
+            echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$P12_PATH"
+            KEYCHAIN_PASS=$(uuidgen)
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security import "$P12_PATH" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security list-keychain -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+
+            codesign --deep --force --verify --verbose --options runtime --timestamp \
+              --sign "$MACOS_SIGNING_IDENTITY" "$APP_PATH"
+
+            if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+              echo "Submitting macOS app for Apple notarization..."
+              ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/notarize.zip"
+              xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+                --apple-id "$APPLE_ID" \
+                --password "$APPLE_APP_PASSWORD" \
+                --team-id "$APPLE_TEAM_ID" \
+                --wait
+              xcrun stapler staple "$APP_PATH"
+              rm -f "$RUNNER_TEMP/notarize.zip"
+            fi
+          else
+            echo "No macOS signing secrets set; packaging unsigned .app bundle."
+          fi
+
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" billing_app_macos.zip
       - uses: actions/upload-artifact@v4.4.3
         with:
           name: billing-app-macos
@@ -113,7 +227,7 @@ jobs:
   # 4. BUILD IOS MOBILE (.IPA / RUNNER)
   # =========================================================================
   build-ios:
-    name: Build iOS (Simulator / Unsigned)
+    name: Build iOS (IPA / Simulator)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4.2.2
@@ -130,12 +244,68 @@ jobs:
         run: flutter analyze
       - name: Run Flutter Tests
         run: flutter test
-      - name: Compile iOS
+      - name: Compile iOS (Signed IPA when secrets present, else Simulator/Unsigned)
         env:
-          IOS_DEV_TEAM: ${{ secrets.IOS_DEVELOPMENT_TEAM }}
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          IOS_DEVELOPMENT_TEAM: ${{ secrets.IOS_DEVELOPMENT_TEAM }}
+          IOS_EXPORT_METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
         run: |
-          if [ -n "$IOS_DEV_TEAM" ]; then
-            echo "Building iOS Release for device with Development Team..."
+          KEYCHAIN_PATH="$RUNNER_TEMP/ios-build.keychain-db"
+          P12_PATH="$RUNNER_TEMP/ios_cert.p12"
+          PROFILE_PATH="$RUNNER_TEMP/ios_profile.mobileprovision"
+          INSTALLED_PROFILE=""
+          cleanup() {
+            rm -f "$P12_PATH" "$PROFILE_PATH" "$INSTALLED_PROFILE" ios/ExportOptions.plist
+            security delete-keychain "$KEYCHAIN_PATH" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          if [ -n "$IOS_CERTIFICATE_P12" ] && [ -n "$IOS_CERTIFICATE_PASSWORD" ] && [ -n "$IOS_PROVISIONING_PROFILE" ] && [ -n "$IOS_DEVELOPMENT_TEAM" ]; then
+            echo "Configuring iOS distribution signing for signed .ipa export..."
+            echo "$IOS_CERTIFICATE_P12" | base64 --decode > "$P12_PATH"
+            echo "$IOS_PROVISIONING_PROFILE" | base64 --decode > "$PROFILE_PATH"
+
+            KEYCHAIN_PASS=$(uuidgen)
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security import "$P12_PATH" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security list-keychain -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+
+            PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
+            PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print Name" /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
+            BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print Entitlements:application-identifier" /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")" | sed "s/^$IOS_DEVELOPMENT_TEAM\.//")
+            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+            INSTALLED_PROFILE="$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+            cp "$PROFILE_PATH" "$INSTALLED_PROFILE"
+
+            EXPORT_METHOD="${IOS_EXPORT_METHOD:-app-store}"
+            cat << EOF > ios/ExportOptions.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>$EXPORT_METHOD</string>
+            <key>teamID</key>
+            <string>$IOS_DEVELOPMENT_TEAM</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>$BUNDLE_ID</key>
+              <string>$PROFILE_NAME</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+
+            flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
+          elif [ -n "$IOS_DEVELOPMENT_TEAM" ]; then
+            echo "Building iOS Release for device (--no-codesign; no signing certs configured)..."
             flutter build ios --release --no-codesign
             ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app billing_app_ios_unsigned.zip
           else
@@ -146,5 +316,8 @@ jobs:
       - uses: actions/upload-artifact@v4.4.3
         with:
           name: billing-app-ios
-          path: billing_app_ios_unsigned.zip
+          path: |
+            build/ios/ipa/*.ipa
+            billing_app_ios_unsigned.zip
+          if-no-files-found: error
           retention-days: 7

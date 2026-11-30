@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:billing_app/core/theme/app_theme.dart';
 import 'package:billing_app/core/utils/file_validation_utils.dart';
+import 'package:billing_app/core/utils/money_utils.dart';
 import 'package:billing_app/core/utils/tax_compliance_utils.dart';
 import 'package:billing_app/features/business_profile/providers/business_profile_provider.dart';
 
@@ -40,25 +41,6 @@ class _BusinessProfileDialogState extends ConsumerState<BusinessProfileDialog> {
 
   String _logoBase64 = '';
   String _signatureBase64 = '';
-
-  static const List<Map<String, dynamic>> _currencyPresets = [
-    {'code': 'USD', 'symbol': '\$', 'decimals': 2, 'label': 'USD (\$) - US Dollar'},
-    {'code': 'INR', 'symbol': '₹', 'decimals': 2, 'label': 'INR (₹) - Indian Rupee'},
-    {'code': 'EUR', 'symbol': '€', 'decimals': 2, 'label': 'EUR (€) - Euro'},
-    {'code': 'GBP', 'symbol': '£', 'decimals': 2, 'label': 'GBP (£) - British Pound'},
-    {'code': 'CAD', 'symbol': 'C\$', 'decimals': 2, 'label': 'CAD (C\$) - Canadian Dollar'},
-    {'code': 'AUD', 'symbol': 'A\$', 'decimals': 2, 'label': 'AUD (A\$) - Australian Dollar'},
-    {'code': 'AED', 'symbol': 'AED', 'decimals': 2, 'label': 'AED - UAE Dirham'},
-    {'code': 'SAR', 'symbol': 'SAR', 'decimals': 2, 'label': 'SAR - Saudi Riyal'},
-    {'code': 'KWD', 'symbol': 'KWD', 'decimals': 3, 'label': 'KWD (3 dec) - Kuwaiti Dinar'},
-    {'code': 'BHD', 'symbol': 'BHD', 'decimals': 3, 'label': 'BHD (3 dec) - Bahraini Dinar'},
-    {'code': 'OMR', 'symbol': 'OMR', 'decimals': 3, 'label': 'OMR (3 dec) - Omani Rial'},
-    {'code': 'JOD', 'symbol': 'JOD', 'decimals': 3, 'label': 'JOD (3 dec) - Jordanian Dinar'},
-    {'code': 'TND', 'symbol': 'TND', 'decimals': 3, 'label': 'TND (3 dec) - Tunisian Dinar'},
-    {'code': 'JPY', 'symbol': '¥', 'decimals': 0, 'label': 'JPY (¥) - Japanese Yen'},
-    {'code': 'KRW', 'symbol': '₩', 'decimals': 0, 'label': 'KRW (₩) - S. Korean Won'},
-    {'code': 'VND', 'symbol': '₫', 'decimals': 0, 'label': 'VND (₫) - Vietnamese Dong'},
-  ];
 
   @override
   void initState() {
@@ -371,33 +353,46 @@ class _BusinessProfileDialogState extends ConsumerState<BusinessProfileDialog> {
                   },
                 );
 
+                final activeCurCode = _selectedCurrencyCode.trim().isNotEmpty
+                    ? _selectedCurrencyCode.trim().toUpperCase()
+                    : 'USD';
+                final currencyItems = <DropdownMenuItem<String>>[
+                  ...supportedCurrencies.map(
+                    (preset) => DropdownMenuItem<String>(
+                      value: preset.code,
+                      child: Text(
+                        preset.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  if (findCurrencyPreset(activeCurCode) == null)
+                    DropdownMenuItem<String>(
+                      value: activeCurCode,
+                      child: Text(
+                        '$activeCurCode ($_selectedCurrencySymbol)',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                ];
+
                 final currencyDropdown = DropdownButtonFormField<String>(
-                  value: _selectedCurrencyCode,
+                  value: activeCurCode,
                   isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Currency Preset',
                     prefixIcon: Icon(Icons.attach_money, size: 20),
                   ),
-                  items: _currencyPresets.map((item) {
-                    return DropdownMenuItem<String>(
-                      value: item['code'] as String,
-                      child: Text(
-                        item['label'] as String,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                    );
-                  }).toList(),
+                  items: currencyItems,
                   onChanged: (val) {
                     if (val != null) {
-                      final preset = _currencyPresets.firstWhere(
-                        (element) => element['code'] == val,
-                        orElse: () => _currencyPresets.first,
-                      );
+                      final preset = findCurrencyPreset(val) ?? supportedCurrencies.first;
                       setState(() {
-                        _selectedCurrencyCode = preset['code'] as String;
-                        _selectedCurrencySymbol = preset['symbol'] as String;
-                        _selectedCurrencyDecimals = preset['decimals'] as int;
+                        _selectedCurrencyCode = preset.code;
+                        _selectedCurrencySymbol = preset.symbol;
+                        _selectedCurrencyDecimals = preset.decimals;
                       });
                     }
                   },

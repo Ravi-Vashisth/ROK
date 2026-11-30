@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:billing_app/core/theme/app_theme.dart';
 import 'package:billing_app/core/utils/money_utils.dart';
+import 'package:billing_app/core/utils/tax_compliance_utils.dart';
 import 'package:billing_app/features/business_profile/providers/business_profile_provider.dart';
 import 'package:billing_app/features/clients/models/client.dart';
 import 'package:billing_app/features/clients/providers/clients_provider.dart';
@@ -57,6 +58,12 @@ class OfflineInvoicesList extends ConsumerWidget {
       builder: (_) => PdfPreviewDialog(
         title: 'Invoice ${inv.invoiceNumber}',
         scriptWarning: scriptWarning,
+        buildPrintableHtml: () async => InvoicePdfService.buildInvoicePrintableHtml(
+          invoice: inv,
+          items: items,
+          client: client,
+          businessProfile: businessProfile,
+        ),
         buildPdf: () => InvoicePdfService.generateInvoicePdf(
           invoice: inv,
           items: items,
@@ -129,9 +136,12 @@ class OfflineInvoicesList extends ConsumerWidget {
     final isCompact = MediaQuery.sizeOf(context).width < 900;
     final pagePadding = isCompact ? 16.0 : 24.0;
 
-    return CustomScrollView(
-      slivers: [
-        ...leadingSlivers,
+    return LayoutBuilder(
+      builder: (context, outerConstraints) {
+        final availableWidth = outerConstraints.maxWidth;
+        return CustomScrollView(
+          slivers: [
+            ...leadingSlivers,
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: pagePadding),
           sliver: SliverToBoxAdapter(
@@ -237,10 +247,9 @@ class OfflineInvoicesList extends ConsumerWidget {
                   final isOverdue = inv.isOverdue;
                   final isLast = index == filtered.length - 1;
 
-                  final screenWidth = MediaQuery.sizeOf(context).width;
                   final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                  final stackAmountsBelow = screenWidth < 420 || textScale > 1.3;
-                  final showInlineActions = !isCompact && !stackAmountsBelow;
+                  final stackAmountsBelow = availableWidth < 420 || textScale > 1.3;
+                  final showInlineActions = availableWidth >= 960 && !stackAmountsBelow;
                   final useCompactMenu = !showInlineActions;
                   final invSym = inv.currencySymbol.isNotEmpty ? inv.currencySymbol : sym;
                   final invDec = inv.currencyCode.isNotEmpty ? inv.currencyDecimals : profile.currencyDecimals;
@@ -775,6 +784,8 @@ class OfflineInvoicesList extends ConsumerWidget {
           ),
       ],
     );
+      },
+    );
   }
 }
 
@@ -798,8 +809,32 @@ class _InvoiceItemsBreakdown extends ConsumerWidget {
     final items = ref.read(invoicesProvider.notifier).getInvoiceItems(invoice.id);
     final payments = ref.read(invoicesProvider.notifier).getInvoicePayments(invoice.id);
     final profile = ref.watch(businessProfileProvider);
+    final clients = ref.watch(clientsProvider);
+    final client = clients.firstWhere(
+      (c) => c.id == invoice.clientId,
+      orElse: () => Client(
+        id: invoice.clientId,
+        name: invoice.clientName,
+        createdAt: invoice.createdAt,
+      ),
+    );
     final sym = invoice.currencySymbol.isNotEmpty ? invoice.currencySymbol : profile.currencySymbol;
     final dec = invoice.currencyCode.isNotEmpty ? invoice.currencyDecimals : profile.currencyDecimals;
+    final netSubtotalCents =
+        (invoice.subtotalCents - invoice.discountCents).clamp(0, invoice.subtotalCents);
+    final taxBreakdown = resolveRegionalTaxBreakdown(
+      taxMode: invoice.taxMode,
+      netSubtotalCents: netSubtotalCents,
+      taxCents: invoice.taxCents,
+      pstRatePercentage: invoice.pstRatePercentage,
+      taxExemptionId: invoice.taxExemptionId,
+      businessTaxId: profile.taxId,
+      clientTaxId: client.taxId,
+      fallbackAutoDetect: true,
+      clientAddress: client.address,
+      notes: invoice.notes,
+      terms: invoice.terms,
+    );
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final brightness = theme.brightness;
@@ -1036,6 +1071,24 @@ class _InvoiceItemsBreakdown extends ConsumerWidget {
           const Divider(),
 
           // Financial Summary
+          if (taxBreakdown.noticeText.isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
+              ),
+              child: Text(
+                taxBreakdown.noticeTitle.isNotEmpty
+                    ? '${taxBreakdown.noticeTitle}: ${taxBreakdown.noticeText}'
+                    : taxBreakdown.noticeText,
+                style: TextStyle(fontSize: 10, color: colorScheme.onSurface),
+              ),
+            ),
+          ],
           Align(
             alignment: Alignment.centerRight,
             child: ConstrainedBox(
@@ -1043,7 +1096,23 @@ class _InvoiceItemsBreakdown extends ConsumerWidget {
               child: Column(
                 children: [
                   _SummaryRow(label: 'Subtotal:', value: formatCents(invoice.subtotalCents, symbol: sym, decimals: dec)),
-                  _SummaryRow(label: 'Tax:', value: formatCents(invoice.taxCents, symbol: sym, decimals: dec)),
+                  if (invoice.discountCents > 0)
+                    _SummaryRow(
+                      label: invoice.discountType == 'percent' && invoice.discountValue > 0
+                          ? 'Discount (${invoice.discountValue}%):'
+                          : 'Discount:',
+                      value: '-${formatCents(invoice.discountCents, symbol: sym, decimals: dec)}',
+                      textColor: dangerTone.text,
+                    ),
+                  if (taxBreakdown.lines.isNotEmpty)
+                    ...taxBreakdown.lines.map(
+                      (line) => _SummaryRow(
+                        label: '${line.label}:',
+                        value: formatCents(line.cents, symbol: sym, decimals: dec),
+                      ),
+                    )
+                  else
+                    _SummaryRow(label: 'Tax:', value: formatCents(invoice.taxCents, symbol: sym, decimals: dec)),
                   _SummaryRow(label: 'Total:', value: formatCents(invoice.totalCents, symbol: sym, decimals: dec), isBold: true),
                   if (invoice.paidCents > 0) ...[
                     _SummaryRow(

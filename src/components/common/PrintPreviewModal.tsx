@@ -67,8 +67,9 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
     const doc = target.data;
     const status = String(doc.computed_status || doc.status || 'PENDING').toUpperCase();
     const isVoid = status === 'VOID';
+    const isDraft = status === 'DRAFT';
     const isPaid = !isVoid && status === 'PAID';
-    if (!isVoid && !isPaid) {
+    if (!isVoid && !isPaid && !isDraft) {
       const docCur = resolveEffectiveCurrency({
         recordCode: doc.currency_code,
         recordSymbol: doc.currency_symbol,
@@ -317,7 +318,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
               <tr>
                 <th className="py-2 px-3">Description</th>
-                {!isQuote && <th className="py-2 px-2">SAC / HSN</th>}
+                <th className="py-2 px-2">SAC / HSN</th>
                 <th className="py-2 px-2 text-center">Qty</th>
                 <th className="py-2 px-3 text-right">Unit Price</th>
                 <th className="py-2 px-3 text-right">Total</th>
@@ -334,7 +335,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                     <td className="py-2 px-3 font-medium text-slate-900 whitespace-pre-line">
                       {cleanMultiline(it.description) || 'Service Item'}
                     </td>
-                    {!isQuote && <td className="py-2 px-2 font-mono text-slate-500">{sac || '—'}</td>}
+                    <td className="py-2 px-2 font-mono text-slate-500">{sac || '—'}</td>
                     <td className="py-2 px-2 text-center tabular-nums">{qty}</td>
                     <td className="py-2 px-3 text-right font-mono tabular-nums">{fmt(unitPrice)}</td>
                     <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
@@ -475,6 +476,10 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             ) : isPaid ? (
               <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-400 text-center font-bold text-emerald-800 tracking-wide">
                 PAID IN FULL — THANK YOU FOR YOUR BUSINESS!
+              </div>
+            ) : isDraft ? (
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-center font-bold text-slate-600">
+                DRAFT DOCUMENT — FINALIZE INVOICE TO ENABLE PAYMENT INSTRUCTIONS &amp; QR
               </div>
             ) : (
               (paymentDetails || qrDataUrl) && (

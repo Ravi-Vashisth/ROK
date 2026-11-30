@@ -394,6 +394,7 @@ class _ItemsCatalogTabState extends ConsumerState<ItemsCatalogTab> {
                     currencyCode: resolved.code,
                   );
                   final isForeign = resolved.code != profile.currencyCode.trim().toUpperCase();
+                  final colorScheme = Theme.of(context).colorScheme;
                   return Card(
                     elevation: 0,
                     margin: EdgeInsets.only(bottom: isLast ? 0 : 8),
@@ -401,50 +402,108 @@ class _ItemsCatalogTabState extends ConsumerState<ItemsCatalogTab> {
                       side: BorderSide(color: Theme.of(context).dividerColor),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: infoTone.background,
-                        child: Icon(Icons.inventory_2_outlined, color: infoTone.icon, size: 18),
-                      ),
-                      title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text(
-                        item.description.isNotEmpty ? item.description : 'Standard preset deliverable',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                formattedPrice,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  fontFeatures: [FontFeature.tabularFigures()],
+                              CircleAvatar(
+                                backgroundColor: infoTone.background,
+                                child: Icon(Icons.inventory_2_outlined, color: infoTone.icon, size: 18),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.title,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                    ),
+                                    if (item.sacHsn.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'SAC / HSN: ${item.sacHsn}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: colorScheme.onSurfaceVariant,
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      item.description.isNotEmpty
+                                          ? item.description
+                                          : 'Standard preset deliverable',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              if (isForeign)
-                                Text(
-                                  resolved.code,
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                ),
                             ],
                           ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            tooltip: 'Edit Item',
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            onPressed: () => _showEditItemDialog(context, item),
-                          ),
-                          IconButton(
-                            tooltip: 'Delete Item',
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error, size: 18),
-                            onPressed: () => _confirmDeleteItem(context, item),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Wrap(
+                                spacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    formattedPrice,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                      fontFeatures: [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                  if (isForeign)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: infoTone.background,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        resolved.code,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: infoTone.text,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit Item',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.edit_outlined, size: 18),
+                                    onPressed: () => _showEditItemDialog(context, item),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete Item',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: Icon(Icons.delete_outline, color: colorScheme.error, size: 18),
+                                    onPressed: () => _confirmDeleteItem(context, item),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ],
                       ),

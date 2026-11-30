@@ -7,13 +7,40 @@ class PdfPreviewDialog extends StatelessWidget {
   final String title;
   final Future<Uint8List> Function() buildPdf;
   final String? scriptWarning;
+  final Future<String> Function()? buildPrintableHtml;
 
   const PdfPreviewDialog({
     super.key,
     required this.title,
     required this.buildPdf,
     this.scriptWarning,
+    this.buildPrintableHtml,
   });
+
+  Future<void> _launchSystemHtmlPrint(BuildContext context) async {
+    final builder = buildPrintableHtml;
+    if (builder == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final html = await builder();
+      await Printing.layoutPdf(
+        name: '${title.replaceAll(' ', '_').toLowerCase()}_html.pdf',
+        onLayout: (format) => Printing.convertHtml(
+          format: format,
+          html: html,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'System HTML Print is unavailable on this desktop runtime ($e). Standard PDF preview remains available.',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +66,12 @@ class PdfPreviewDialog extends StatelessWidget {
               title: Text(title, overflow: TextOverflow.ellipsis),
               automaticallyImplyLeading: false,
               actions: [
+                if (buildPrintableHtml != null)
+                  IconButton(
+                    icon: const Icon(Icons.html),
+                    tooltip: 'System HTML Print (Full Script Shaping)',
+                    onPressed: () => _launchSystemHtmlPrint(context),
+                  ),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
@@ -56,17 +89,35 @@ class PdfPreviewDialog extends StatelessWidget {
                       color: infoTone.background,
                       border: Border(bottom: BorderSide(color: infoTone.border)),
                     ),
-                    child: Row(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.info_outline, size: 18, color: infoTone.icon),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            warningText,
-                            style: TextStyle(fontSize: 12, color: infoTone.text),
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.info_outline, size: 18, color: infoTone.icon),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                warningText,
+                                style: TextStyle(fontSize: 12, color: infoTone.text),
+                              ),
+                            ),
+                          ],
                         ),
+                        if (buildPrintableHtml != null) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            children: [
+                              TextButton.icon(
+                                onPressed: () => _launchSystemHtmlPrint(context),
+                                icon: const Icon(Icons.print_outlined, size: 16),
+                                label: const Text('System HTML Print'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),

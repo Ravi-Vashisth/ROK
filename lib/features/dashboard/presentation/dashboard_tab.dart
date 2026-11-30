@@ -303,29 +303,62 @@ class DashboardTab extends ConsumerWidget {
                       side: BorderSide(color: Theme.of(context).dividerColor),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: inv.isFullyPaid ? successTone.background : infoTone.background,
-                        child: Icon(
-                          inv.isFullyPaid ? Icons.check : Icons.receipt_long,
-                          color: inv.isFullyPaid ? successTone.icon : infoTone.icon,
-                          size: 18,
-                        ),
-                      ),
-                      title: Text('${inv.invoiceNumber} • ${inv.clientName}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      subtitle: Text('Issued: ${inv.issueDate} • Due: ${inv.dueDate} • Status: ${inv.computedStatus}', style: const TextStyle(fontSize: 11)),
-                      trailing: Text(
-                        fmtDocMoney(
-                          inv.totalCents,
-                          inv.currencyCode,
-                          inv.currencySymbol,
-                          inv.currencyDecimals,
-                        ),
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: inv.isFullyPaid ? successTone.icon : colorScheme.onSurface,
-                        ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: inv.isFullyPaid ? successTone.background : infoTone.background,
+                            child: Icon(
+                              inv.isFullyPaid ? Icons.check : Icons.receipt_long,
+                              color: inv.isFullyPaid ? successTone.icon : infoTone.icon,
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      '${inv.invoiceNumber} • ${inv.clientName}',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                    Text(
+                                      fmtDocMoney(
+                                        inv.totalCents,
+                                        inv.currencyCode,
+                                        inv.currencySymbol,
+                                        inv.currencyDecimals,
+                                      ),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                        color: inv.isFullyPaid ? successTone.icon : colorScheme.onSurface,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Issued: ${inv.issueDate} • Due: ${inv.dueDate} • Status: ${inv.computedStatus}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   );

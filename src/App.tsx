@@ -34,7 +34,6 @@ import {
   clearAllMedia,
   deleteMedia,
   extractMediaKey,
-  getAllMedia,
   getMedia,
   isMediaPointer,
   makeMediaPointer,
@@ -283,33 +282,25 @@ export const App: React.FC = () => {
     }),
   }));
 
-  // Hydrate offloaded base64 media blobs from IndexedDB into memory on startup
+  // Hydrate ONLY lightweight profile branding blobs (logo/signature) from IndexedDB on startup.
+  // Expense receipts remain lazy `idb://expense:<id>` pointers and load strictly on-demand in preview/edit modals.
   useEffect(() => {
     let cancelled = false;
-    getAllMedia().then((mediaMap) => {
-      if (cancelled || Object.keys(mediaMap).length === 0) return;
-      setBusinessProfile((prev: any) => {
-        const nextLogo = isMediaPointer(prev.logo_base64)
-          ? (mediaMap[extractMediaKey(prev.logo_base64)] ?? prev.logo_base64)
-          : prev.logo_base64;
-        const nextSig = isMediaPointer(prev.signature_base64)
-          ? (mediaMap[extractMediaKey(prev.signature_base64)] ?? prev.signature_base64)
-          : prev.signature_base64;
-        if (nextLogo === prev.logo_base64 && nextSig === prev.signature_base64) return prev;
-        return { ...prev, logo_base64: nextLogo, signature_base64: nextSig };
-      });
-      setExpenses((prev) => {
-        let changed = false;
-        const next = prev.map((exp) => {
-          if (!isMediaPointer(exp.receipt_base64)) return exp;
-          const resolved = mediaMap[extractMediaKey(exp.receipt_base64)];
-          if (!resolved) return exp;
-          changed = true;
-          return { ...exp, receipt_base64: resolved };
+    Promise.all([getMedia('profile:logo'), getMedia('profile:signature')])
+      .then(([logoBlob, sigBlob]) => {
+        if (cancelled) return;
+        setBusinessProfile((prev: any) => {
+          const nextLogo = isMediaPointer(prev.logo_base64)
+            ? (logoBlob ?? prev.logo_base64)
+            : prev.logo_base64;
+          const nextSig = isMediaPointer(prev.signature_base64)
+            ? (sigBlob ?? prev.signature_base64)
+            : prev.signature_base64;
+          if (nextLogo === prev.logo_base64 && nextSig === prev.signature_base64) return prev;
+          return { ...prev, logo_base64: nextLogo, signature_base64: nextSig };
         });
-        return changed ? next : prev;
-      });
-    });
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -785,7 +776,7 @@ export const App: React.FC = () => {
     setIsExpenseModalOpen(true);
   };
 
-  const handleSaveExpense = (expData: {
+  const handleSaveExpense = async (expData: {
     id?: string;
     vendor: string;
     category: string;
@@ -799,6 +790,22 @@ export const App: React.FC = () => {
     currency_code?: string;
     currency_decimals?: number;
   }) => {
+    const targetId = expData.id || generateUniqueId();
+    let storedReceipt = expData.receipt_base64;
+    if (typeof indexedDB !== 'undefined') {
+      const mediaKey = `expense:${targetId}`;
+      if (!storedReceipt) {
+        await deleteMedia(mediaKey);
+      } else if (!isMediaPointer(storedReceipt)) {
+        try {
+          await putMedia(mediaKey, storedReceipt);
+          storedReceipt = makeMediaPointer(mediaKey);
+        } catch {
+          // Keep inline fallback if IndexedDB write fails cleanly
+        }
+      }
+    }
+
     if (expData.id) {
       setExpenses((prev) =>
         prev.map((e) =>
@@ -812,7 +819,7 @@ export const App: React.FC = () => {
                 total_cents: expData.total_cents,
                 expense_date: expData.expense_date,
                 notes: expData.notes,
-                receipt_base64: expData.receipt_base64,
+                receipt_base64: storedReceipt,
                 receipt_name: expData.receipt_name,
                 currency_code: expData.currency_code || e.currency_code || businessProfile.currency_code || 'USD',
                 currency_decimals: expData.currency_decimals ?? e.currency_decimals ?? curDec,
@@ -825,7 +832,7 @@ export const App: React.FC = () => {
     }
 
     const newExp: ExpenseRecord = {
-      id: generateUniqueId(),
+      id: targetId,
       vendor: expData.vendor,
       category: expData.category,
       amount_cents: expData.amount_cents,
@@ -833,7 +840,7 @@ export const App: React.FC = () => {
       total_cents: expData.total_cents,
       expense_date: expData.expense_date,
       notes: expData.notes,
-      receipt_base64: expData.receipt_base64,
+      receipt_base64: storedReceipt,
       receipt_name: expData.receipt_name,
       currency_code: expData.currency_code || businessProfile.currency_code || 'USD',
       currency_decimals: expData.currency_decimals ?? curDec,

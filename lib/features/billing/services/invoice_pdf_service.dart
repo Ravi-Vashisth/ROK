@@ -19,9 +19,18 @@ import 'package:billing_app/features/payments/models/payment_record.dart';
 class InvoicePdfService {
   static pw.ThemeData? _cachedFontTheme;
 
-  /// Loads offline bundled DejaVuSans fonts (with full Unicode currency glyph support)
-  /// without making any runtime HTTPS requests. Falls back to built-in Helvetica in
-  /// assetless test environments.
+  static Future<pw.Font?> _tryLoadAssetFont(String assetPath) async {
+    try {
+      final data = await rootBundle.load(assetPath);
+      return pw.Font.ttf(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Loads offline bundled DejaVuSans primary fonts plus compact Noto fallback fonts
+  /// (Devanagari, Arabic, Thai, Hebrew) without making any runtime HTTPS requests.
+  /// Falls back to built-in Helvetica in assetless test environments.
   static Future<pw.ThemeData> _loadOfflineFontTheme() async {
     if (_cachedFontTheme != null) return _cachedFontTheme!;
     try {
@@ -29,7 +38,20 @@ class InvoicePdfService {
       final boldData = await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf');
       final fontRegular = pw.Font.ttf(regularData);
       final fontBold = pw.Font.ttf(boldData);
-      _cachedFontTheme = pw.ThemeData.withFont(base: fontRegular, bold: fontBold);
+
+      final fallbackCandidates = await Future.wait<pw.Font?>([
+        _tryLoadAssetFont('assets/fonts/NotoSansDevanagari-Regular.ttf'),
+        _tryLoadAssetFont('assets/fonts/NotoSansArabic-Regular.ttf'),
+        _tryLoadAssetFont('assets/fonts/NotoSansThai-Regular.ttf'),
+        _tryLoadAssetFont('assets/fonts/NotoSansHebrew-Regular.ttf'),
+      ]);
+      final fallbackFonts = fallbackCandidates.whereType<pw.Font>().toList();
+
+      _cachedFontTheme = pw.ThemeData.withFont(
+        base: fontRegular,
+        bold: fontBold,
+        fontFallback: fallbackFonts,
+      );
     } catch (_) {
       _cachedFontTheme = pw.ThemeData.withFont(
         base: pw.Font.helvetica(),
@@ -222,7 +244,139 @@ class InvoicePdfService {
     ];
     if (detected.isEmpty) return null;
 
-    return 'Detected ${detected.join(', ')} script characters. The bundled offline DejaVuSans font may not support or shape all glyphs for these scripts — if blank boxes appear, use system Print / Share or Latin transliteration.';
+    return 'Detected ${detected.join(', ')} script characters. Bundled Noto fallback fonts render basic Devanagari/Arabic/Thai/Hebrew glyphs, while CJK or complex ligature shaping works best via System HTML Print.';
+  }
+
+  static String _escapeHtml(String value) {
+    return const HtmlEscape(HtmlEscapeMode.element).convert(value).replaceAll('\n', '<br/>');
+  }
+
+  /// Builds an HTML document for OS WebView printing (supports native CJK & complex ligature shaping).
+  static String buildPrintableDocumentHtml({
+    required String documentLabel,
+    required String documentNumber,
+    required String statusLabel,
+    required String issueDate,
+    required String dueDateLabel,
+    required String dueDateValue,
+    String poNumber = '',
+    required BusinessProfile businessProfile,
+    required Client client,
+    required String supplierTaxLabel,
+    required String clientTaxLabel,
+    required List<({String description, String sacHsn, int quantity, int unitPriceCents, int totalCents})> lines,
+    required int subtotalCents,
+    int discountCents = 0,
+    String discountLabel = '',
+    required List<({String label, int cents})> taxLines,
+    required String totalLabel,
+    required int totalCents,
+    required String currencySymbol,
+    required int currencyDecimals,
+    String noticeText = '',
+    String terms = '',
+    String notes = '',
+  }) {
+    final rowsHtml = lines
+        .where((l) => !(l.description.trim().isEmpty && l.unitPriceCents == 0))
+        .map((l) {
+      return '''
+<tr>
+  <td>${_escapeHtml(_cleanText(l.description))}</td>
+  <td class="mono">${_escapeHtml(l.sacHsn.isNotEmpty ? l.sacHsn : '-')}</td>
+  <td class="num">${l.quantity}</td>
+  <td class="num">${_escapeHtml(formatCents(l.unitPriceCents, symbol: currencySymbol, decimals: currencyDecimals))}</td>
+  <td class="num strong">${_escapeHtml(formatCents(l.totalCents, symbol: currencySymbol, decimals: currencyDecimals))}</td>
+</tr>''';
+    }).join('\n');
+
+    final taxHtml = taxLines
+        .map((t) =>
+            '<div class="sum-row"><span>${_escapeHtml(t.label)}</span><span class="mono">${_escapeHtml(formatCents(t.cents, symbol: currencySymbol, decimals: currencyDecimals))}</span></div>')
+        .join('\n');
+
+    return '''<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 16px; }
+  .title { font-size: 20px; font-weight: 700; margin: 0; }
+  .docnum { font-size: 13px; font-weight: 700; color: #4f46e5; margin-top: 4px; }
+  .meta { text-align: right; font-size: 11px; color: #475569; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; background: #eef2ff; color: #3730a3; font-weight: 700; font-size: 10px; margin-bottom: 6px; }
+  .parties { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
+  .party { flex: 1; }
+  .label { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #64748b; font-weight: 700; margin-bottom: 4px; }
+  .notice { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 6px; padding: 8px 10px; margin-bottom: 14px; font-size: 11px; font-weight: 600; text-align: center; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  th { background: #f8fafc; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; padding: 7px 8px; font-size: 10px; text-transform: uppercase; color: #475569; text-align: left; }
+  td { border-bottom: 1px solid #f1f5f9; padding: 7px 8px; vertical-align: top; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .mono { font-variant-numeric: tabular-nums; }
+  .strong { font-weight: 700; }
+  .summary { width: 260px; margin-left: auto; }
+  .sum-row { display: flex; justify-content: space-between; padding: 3px 0; color: #475569; }
+  .sum-total { border-top: 1px solid #cbd5e1; margin-top: 6px; padding-top: 6px; font-weight: 700; font-size: 13px; color: #0f172a; }
+  .footer-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; margin-top: 16px; font-size: 11px; color: #334155; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">${_escapeHtml(documentLabel)}</div>
+      <div class="docnum">${_escapeHtml(documentNumber)}</div>
+    </div>
+    <div class="meta">
+      <div class="badge">${_escapeHtml(statusLabel)}</div>
+      <div>Issue Date: ${_escapeHtml(issueDate)}</div>
+      <div>${_escapeHtml(dueDateLabel)}: ${_escapeHtml(dueDateValue)}</div>
+      ${poNumber.trim().isNotEmpty ? '<div>PO / Ref: ${_escapeHtml(poNumber.trim())}</div>' : ''}
+    </div>
+  </div>
+  <div class="parties">
+    <div class="party">
+      <div class="label">From</div>
+      <div class="strong">${_escapeHtml(businessProfile.businessName)}</div>
+      ${businessProfile.email.isNotEmpty ? '<div>${_escapeHtml(businessProfile.email)}</div>' : ''}
+      ${businessProfile.phone.isNotEmpty ? '<div>${_escapeHtml(businessProfile.phone)}</div>' : ''}
+      ${businessProfile.address.trim().isNotEmpty ? '<div>${_escapeHtml(_cleanText(businessProfile.address))}</div>' : ''}
+      ${businessProfile.taxId.isNotEmpty ? '<div>${_escapeHtml(supplierTaxLabel)}: ${_escapeHtml(businessProfile.taxId)}</div>' : ''}
+    </div>
+    <div class="party">
+      <div class="label">To</div>
+      <div class="strong">${_escapeHtml(client.name)}</div>
+      ${client.email.isNotEmpty ? '<div>${_escapeHtml(client.email)}</div>' : ''}
+      ${client.phone.isNotEmpty ? '<div>${_escapeHtml(client.phone)}</div>' : ''}
+      ${client.address.trim().isNotEmpty ? '<div>${_escapeHtml(_cleanText(client.address))}</div>' : ''}
+      ${client.taxId.isNotEmpty ? '<div>${_escapeHtml(clientTaxLabel)}: ${_escapeHtml(client.taxId)}</div>' : ''}
+    </div>
+  </div>
+  ${noticeText.trim().isNotEmpty ? '<div class="notice">${_escapeHtml(noticeText)}</div>' : ''}
+  <table>
+    <thead>
+      <tr>
+        <th>Description</th>
+        <th>SAC / HSN</th>
+        <th class="num">Qty</th>
+        <th class="num">Unit Price</th>
+        <th class="num">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      $rowsHtml
+    </tbody>
+  </table>
+  <div class="summary">
+    <div class="sum-row"><span>Subtotal</span><span class="mono">${_escapeHtml(formatCents(subtotalCents, symbol: currencySymbol, decimals: currencyDecimals))}</span></div>
+    ${discountCents > 0 ? '<div class="sum-row"><span>${_escapeHtml(discountLabel)}</span><span class="mono">-${_escapeHtml(formatCents(discountCents, symbol: currencySymbol, decimals: currencyDecimals))}</span></div>' : ''}
+    $taxHtml
+    <div class="sum-row sum-total"><span>${_escapeHtml(totalLabel)}</span><span class="mono">${_escapeHtml(formatCents(totalCents, symbol: currencySymbol, decimals: currencyDecimals))}</span></div>
+  </div>
+  ${(terms.trim().isNotEmpty || notes.trim().isNotEmpty) ? '<div class="footer-box">${terms.trim().isNotEmpty ? '<div><strong>Terms:</strong><br/>${_escapeHtml(_cleanText(terms))}</div>' : ''}${notes.trim().isNotEmpty ? '<div style="margin-top:6px;"><strong>Notes:</strong><br/>${_escapeHtml(_cleanText(notes))}</div>' : ''}</div>' : ''}
+</body>
+</html>''';
   }
 
   static String? diagnoseInvoiceScripts({
@@ -884,7 +1038,31 @@ class InvoicePdfService {
                 pw.SizedBox(height: 6),
               ],
 
-              if (isPaid) ...[
+              if (invoice.isVoid) ...[
+                pw.Container(
+                  width: double.infinity,
+                  padding: const pw.EdgeInsets.all(10),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColor.fromHex('#F1F5F9'),
+                    borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+                    border: pw.Border.all(color: PdfColor.fromHex('#94A3B8'), width: 1.5),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.center,
+                    children: [
+                      pw.Text(
+                        'THIS INVOICE HAS BEEN VOIDED - NO PAYMENT DUE',
+                        style: pw.TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColor.fromHex('#334155'),
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (isPaid) ...[
                 pw.Container(
                   width: double.infinity,
                   padding: const pw.EdgeInsets.all(10),
@@ -903,6 +1081,30 @@ class InvoicePdfService {
                           fontWeight: pw.FontWeight.bold,
                           color: PdfColor.fromHex('#047857'),
                           letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (invoice.isDraft) ...[
+                pw.Container(
+                  width: double.infinity,
+                  padding: const pw.EdgeInsets.all(10),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColor.fromHex('#F8FAFC'),
+                    borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+                    border: pw.Border.all(color: PdfColor.fromHex('#CBD5E1'), width: 1),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.center,
+                    children: [
+                      pw.Text(
+                        'DRAFT DOCUMENT - FINALIZE INVOICE TO ENABLE PAYMENT INSTRUCTIONS & QR',
+                        style: pw.TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColor.fromHex('#475569'),
+                          letterSpacing: 0.3,
                         ),
                       ),
                     ],
@@ -1175,6 +1377,17 @@ class InvoicePdfService {
                         ),
                         if (businessProfile.email.isNotEmpty)
                           pw.Text(businessProfile.email, style: pw.TextStyle(fontSize: 9.5, color: PdfColor.fromHex('#475569'))),
+                        if (businessProfile.phone.isNotEmpty) ...[
+                          pw.SizedBox(height: 2),
+                          pw.Text(businessProfile.phone, style: pw.TextStyle(fontSize: 9.5, color: PdfColor.fromHex('#475569'))),
+                        ],
+                        if (businessProfile.address.trim().isNotEmpty) ...[
+                          pw.SizedBox(height: 2),
+                          _pdfText(
+                            _cleanText(businessProfile.address),
+                            style: pw.TextStyle(fontSize: 9, color: PdfColor.fromHex('#64748B')),
+                          ),
+                        ],
                         if (businessProfile.taxId.isNotEmpty)
                           pw.Text('$estSupplierTaxLabel: ${businessProfile.taxId}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#475569'))),
                       ],
@@ -1196,6 +1409,17 @@ class InvoicePdfService {
                         ),
                         if (client.email.isNotEmpty)
                           pw.Text(client.email, style: pw.TextStyle(fontSize: 9.5, color: PdfColor.fromHex('#475569'))),
+                        if (client.phone.isNotEmpty) ...[
+                          pw.SizedBox(height: 2),
+                          pw.Text(client.phone, style: pw.TextStyle(fontSize: 9.5, color: PdfColor.fromHex('#475569'))),
+                        ],
+                        if (client.address.trim().isNotEmpty) ...[
+                          pw.SizedBox(height: 2),
+                          _pdfText(
+                            _cleanText(client.address),
+                            style: pw.TextStyle(fontSize: 9, color: PdfColor.fromHex('#64748B')),
+                          ),
+                        ],
                         if (client.taxId.isNotEmpty)
                           pw.Text('$estClientTaxLabel: ${client.taxId}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#475569'))),
                       ],
@@ -1248,10 +1472,11 @@ class InvoicePdfService {
               pw.SizedBox(height: 6),
               pw.Table(
                 columnWidths: {
-                  0: const pw.FlexColumnWidth(4.5),
+                  0: const pw.FlexColumnWidth(3.8),
                   1: const pw.FlexColumnWidth(1.2),
-                  2: const pw.FlexColumnWidth(2.0),
-                  3: const pw.FlexColumnWidth(2.3),
+                  2: const pw.FlexColumnWidth(0.8),
+                  3: const pw.FlexColumnWidth(2.0),
+                  4: const pw.FlexColumnWidth(2.2),
                 },
                 children: [
                   pw.TableRow(
@@ -1265,6 +1490,7 @@ class InvoicePdfService {
                     ),
                     children: [
                       _buildHeaderCell('Description', align: pw.TextAlign.left),
+                      _buildHeaderCell('SAC / HSN', align: pw.TextAlign.left),
                       _buildHeaderCell('Qty', align: pw.TextAlign.center),
                       _buildHeaderCell('Unit Price', align: pw.TextAlign.right),
                       _buildHeaderCell('Total', align: pw.TextAlign.right),
@@ -1283,6 +1509,7 @@ class InvoicePdfService {
                       ),
                       children: [
                         _buildCell(_cleanText(item.description)),
+                        _buildCell(item.sacHsn.isNotEmpty ? item.sacHsn : '-', align: pw.TextAlign.left),
                         _buildCell('${item.quantity}', align: pw.TextAlign.center),
                         _buildCell(formatCents(item.unitPriceCents, symbol: sym, decimals: dec), align: pw.TextAlign.right),
                         _buildCell(formatCents(item.totalCents, symbol: sym, decimals: dec), align: pw.TextAlign.right, isBold: true),
@@ -1573,6 +1800,15 @@ class InvoicePdfService {
             pw.SizedBox(height: 8),
 
             pw.Table(
+              columnWidths: {
+                0: const pw.FlexColumnWidth(1.8),
+                1: const pw.FlexColumnWidth(1.25),
+                2: const pw.FlexColumnWidth(1.25),
+                3: const pw.FlexColumnWidth(1.2),
+                4: const pw.FlexColumnWidth(1.5),
+                5: const pw.FlexColumnWidth(1.4),
+                6: const pw.FlexColumnWidth(1.6),
+              },
               border: pw.TableBorder.all(color: PdfColor.fromHex('#E2E8F0'), width: 0.5),
               children: [
                 pw.TableRow(
@@ -1683,6 +1919,120 @@ class InvoicePdfService {
           ),
         ),
       ],
+    );
+  }
+
+  /// Convenience builder for OS WebView HTML print parity on invoices (CJK & complex ligature shaping).
+  static String buildInvoicePrintableHtml({
+    required InvoiceRecord invoice,
+    required List<InvoiceItem> items,
+    required Client client,
+    required BusinessProfile businessProfile,
+  }) {
+    final sym = invoice.currencySymbol.isNotEmpty ? invoice.currencySymbol : businessProfile.currencySymbol;
+    final dec = invoice.currencyCode.isNotEmpty ? invoice.currencyDecimals : businessProfile.currencyDecimals;
+    final breakdown = resolveRegionalTaxBreakdown(
+      taxMode: invoice.taxMode,
+      netSubtotalCents: invoice.netSubtotalCents,
+      taxCents: invoice.taxCents,
+      pstRatePercentage: invoice.pstRatePercentage,
+      taxExemptionId: invoice.taxExemptionId,
+      businessTaxId: businessProfile.taxId,
+      clientTaxId: client.taxId,
+      fallbackAutoDetect: true,
+      clientAddress: client.address,
+      notes: invoice.notes,
+      terms: invoice.terms,
+    );
+    return buildPrintableDocumentHtml(
+      documentLabel: 'INVOICE',
+      documentNumber: invoice.invoiceNumber,
+      statusLabel: invoice.computedStatus,
+      issueDate: invoice.issueDate.isNotEmpty ? invoice.issueDate : invoice.createdAt.split('T').first,
+      dueDateLabel: 'Due Date',
+      dueDateValue: invoice.dueDate.isNotEmpty ? invoice.dueDate : invoice.issueDate,
+      poNumber: invoice.poNumber,
+      businessProfile: businessProfile,
+      client: client,
+      supplierTaxLabel: getRegionalTaxIdLabel(breakdown.effectiveMode),
+      clientTaxLabel: getRegionalTaxIdLabel(breakdown.effectiveMode, isClient: true),
+      lines: items
+          .map((i) => (
+                description: i.description,
+                sacHsn: i.sacHsn,
+                quantity: i.quantity,
+                unitPriceCents: i.unitPriceCents,
+                totalCents: i.totalCents,
+              ))
+          .toList(),
+      subtotalCents: invoice.subtotalCents,
+      discountCents: invoice.discountCents,
+      discountLabel: 'Discount (${invoice.discountType == 'percent' ? '${invoice.discountValue}%' : 'Flat'})',
+      taxLines: breakdown.lines.map((l) => (label: l.label, cents: l.cents)).toList(),
+      totalLabel: 'Total Invoice Amount',
+      totalCents: invoice.totalCents,
+      currencySymbol: sym,
+      currencyDecimals: dec,
+      noticeText: breakdown.noticeText,
+      terms: invoice.terms.trim().isNotEmpty ? invoice.terms : businessProfile.defaultTerms,
+      notes: invoice.notes.trim().isNotEmpty ? invoice.notes : businessProfile.defaultNotes,
+    );
+  }
+
+  /// Convenience builder for OS WebView HTML print parity on estimates/quotes.
+  static String buildEstimatePrintableHtml({
+    required EstimateRecord estimate,
+    required List<EstimateItem> items,
+    required Client client,
+    required BusinessProfile businessProfile,
+  }) {
+    final sym = estimate.currencySymbol.isNotEmpty ? estimate.currencySymbol : businessProfile.currencySymbol;
+    final dec = estimate.currencyCode.isNotEmpty ? estimate.currencyDecimals : businessProfile.currencyDecimals;
+    final breakdown = resolveRegionalTaxBreakdown(
+      taxMode: estimate.taxMode,
+      netSubtotalCents: estimate.netSubtotalCents,
+      taxCents: estimate.taxCents,
+      pstRatePercentage: estimate.pstRatePercentage,
+      taxExemptionId: estimate.taxExemptionId,
+      businessTaxId: businessProfile.taxId,
+      clientTaxId: client.taxId,
+      fallbackAutoDetect: true,
+      clientAddress: client.address,
+      notes: estimate.notes,
+      terms: estimate.terms,
+    );
+    return buildPrintableDocumentHtml(
+      documentLabel: 'ESTIMATE / QUOTE',
+      documentNumber: estimate.estimateNumber,
+      statusLabel: estimate.status,
+      issueDate: estimate.issueDate,
+      dueDateLabel: 'Valid Until',
+      dueDateValue: estimate.expiryDate,
+      poNumber: estimate.poNumber,
+      businessProfile: businessProfile,
+      client: client,
+      supplierTaxLabel: getRegionalTaxIdLabel(breakdown.effectiveMode),
+      clientTaxLabel: getRegionalTaxIdLabel(breakdown.effectiveMode, isClient: true),
+      lines: items
+          .map((i) => (
+                description: i.description,
+                sacHsn: i.sacHsn,
+                quantity: i.quantity,
+                unitPriceCents: i.unitPriceCents,
+                totalCents: i.totalCents,
+              ))
+          .toList(),
+      subtotalCents: estimate.subtotalCents,
+      discountCents: estimate.discountCents,
+      discountLabel: 'Discount (${estimate.discountType == 'percent' ? '${estimate.discountValue}%' : 'Flat'})',
+      taxLines: breakdown.lines.map((l) => (label: l.label, cents: l.cents)).toList(),
+      totalLabel: 'Estimated Total',
+      totalCents: estimate.totalCents,
+      currencySymbol: sym,
+      currencyDecimals: dec,
+      noticeText: breakdown.noticeText,
+      terms: estimate.terms.trim().isNotEmpty ? estimate.terms : businessProfile.defaultTerms,
+      notes: estimate.notes.trim().isNotEmpty ? estimate.notes : businessProfile.defaultNotes,
     );
   }
 }

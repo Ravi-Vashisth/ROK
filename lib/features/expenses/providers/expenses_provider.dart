@@ -27,10 +27,26 @@ class ExpensesNotifier extends StateNotifier<List<ExpenseRecord>> {
   }
 
   void loadExpenses() {
-    final ResultSet results = _db.select(
-      'SELECT * FROM expenses WHERE deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC',
+    final ResultSet results = _db.select('''
+      SELECT id, category, vendor, amount_cents, tax_cents, expense_date, notes,
+             receipt_name, currency_code, currency_decimals, created_at,
+             CASE WHEN receipt_base64 IS NOT NULL AND receipt_base64 != '' THEN 1 ELSE 0 END AS has_receipt_flag
+      FROM expenses
+      WHERE deleted_at IS NULL
+      ORDER BY expense_date DESC, created_at DESC
+    ''');
+    state = results.map((row) => ExpenseRecord.fromSummaryRow(row)).toList();
+  }
+
+  /// Lazily loads a single expense's raw base64 receipt blob from SQLite on demand
+  /// (e.g. Receipt Preview or Edit Dialog) to avoid holding all receipts in RAM.
+  String getExpenseReceiptBase64(String id) {
+    final rows = _db.select(
+      'SELECT receipt_base64 FROM expenses WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+      [id],
     );
-    state = results.map((row) => ExpenseRecord.fromRow(row)).toList();
+    if (rows.isEmpty) return '';
+    return (rows.first['receipt_base64'] as String?) ?? '';
   }
 
   void addExpense({
@@ -93,12 +109,13 @@ class ExpensesNotifier extends StateNotifier<List<ExpenseRecord>> {
     String notes = '',
     String receiptBase64 = '',
     String receiptName = '',
+    bool preserveExistingReceipt = false,
     String? currencyCode,
     int? currencyDecimals,
   }) {
     final updatedAt = DateTime.now().toUtc().toIso8601String();
     final existing = _db.select(
-      'SELECT currency_code, currency_decimals FROM expenses WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+      'SELECT currency_code, currency_decimals, receipt_base64, receipt_name FROM expenses WHERE id = ? AND deleted_at IS NULL LIMIT 1',
       [id],
     );
     final existingCode = existing.isNotEmpty
@@ -107,6 +124,12 @@ class ExpensesNotifier extends StateNotifier<List<ExpenseRecord>> {
     final existingDec = existing.isNotEmpty
         ? (existing.first['currency_decimals'] as int?)
         : null;
+    final effectiveReceiptBase64 = preserveExistingReceipt && existing.isNotEmpty
+        ? ((existing.first['receipt_base64'] as String?) ?? '')
+        : receiptBase64;
+    final effectiveReceiptName = preserveExistingReceipt && existing.isNotEmpty
+        ? ((existing.first['receipt_name'] as String?) ?? '')
+        : receiptName;
 
     final hasExplicitCode = currencyCode != null && currencyCode.trim().isNotEmpty;
     final resolvedCode =
@@ -128,8 +151,8 @@ class ExpensesNotifier extends StateNotifier<List<ExpenseRecord>> {
         taxCents,
         expenseDate,
         notes,
-        receiptBase64,
-        receiptName,
+        effectiveReceiptBase64,
+        effectiveReceiptName,
         resolvedCode,
         resolvedDecimals,
         updatedAt,

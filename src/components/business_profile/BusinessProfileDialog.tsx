@@ -1,8 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Settings, X, Save, Image, PenTool, Trash2, CheckCircle2 } from 'lucide-react';
 import {
+  MAX_ATTACHMENT_SIZE_BYTES,
+  SUPPORTED_CURRENCIES,
   TAX_MODE_LABELS,
   TaxMode,
+  currencySymbolForCode,
+  findCurrencyPreset,
   getCurrencyDecimals,
   getRegionalTaxIdLabel,
   normalizeTaxMode,
@@ -15,24 +19,6 @@ interface BusinessProfileDialogProps {
   onClose: () => void;
   onSaveProfile: (profileData: any) => void;
 }
-
-const CURRENCY_SYMBOL_MAP: Record<string, string> = {
-  USD: '$',
-  INR: '₹',
-  EUR: '€',
-  GBP: '£',
-  JPY: '¥',
-  KRW: '₩',
-  CAD: 'C$',
-  AUD: 'A$',
-  AED: 'AED',
-  SAR: 'SAR',
-  KWD: 'KWD',
-  BHD: 'BHD',
-  OMR: 'OMR',
-  JOD: 'JOD',
-  TND: 'TND',
-};
 
 export const BusinessProfileDialog: React.FC<BusinessProfileDialogProps> = ({
   businessProfile,
@@ -83,6 +69,16 @@ export const BusinessProfileDialog: React.FC<BusinessProfileDialogProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+
+    if (file.size === 0) {
+      setUploadError('Selected file is empty (0 bytes).');
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+      const limitMb = Math.floor(MAX_ATTACHMENT_SIZE_BYTES / (1024 * 1024));
+      setUploadError(`File exceeds maximum allowed size of ${limitMb} MB.`);
+      return;
+    }
 
     try {
       const buffer = await file.arrayBuffer();
@@ -142,7 +138,7 @@ export const BusinessProfileDialog: React.FC<BusinessProfileDialogProps> = ({
     }
     setFormError('');
 
-    const sym = CURRENCY_SYMBOL_MAP[currencyCode] || '$';
+    const sym = currencySymbolForCode(currencyCode);
     const parsedPst = Math.min(100, Math.max(0, Math.round(Number(defaultPstRatePercentage) || 0)));
 
     onSaveProfile({
@@ -246,21 +242,16 @@ export const BusinessProfileDialog: React.FC<BusinessProfileDialogProps> = ({
                 onChange={(e) => setCurrencyCode(e.target.value)}
                 className={`w-full p-2.5 rounded-xl border ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
               >
-                <option value="USD">USD ($)</option>
-                <option value="INR">INR (₹)</option>
-                <option value="EUR">EUR (€)</option>
-                <option value="GBP">GBP (£)</option>
-                <option value="JPY">JPY (¥)</option>
-                <option value="KRW">KRW (₩)</option>
-                <option value="CAD">CAD (C$)</option>
-                <option value="AUD">AUD (A$)</option>
-                <option value="AED">AED (UAE)</option>
-                <option value="SAR">SAR (KSA)</option>
-                <option value="KWD">KWD (Kuwait - 3 dec)</option>
-                <option value="BHD">BHD (Bahrain - 3 dec)</option>
-                <option value="OMR">OMR (Oman - 3 dec)</option>
-                <option value="JOD">JOD (Jordan - 3 dec)</option>
-                <option value="TND">TND (Tunisia - 3 dec)</option>
+                {SUPPORTED_CURRENCIES.map((preset) => (
+                  <option key={preset.code} value={preset.code}>
+                    {preset.label}
+                  </option>
+                ))}
+                {!findCurrencyPreset(currencyCode) && currencyCode && (
+                  <option value={currencyCode}>
+                    {currencyCode} ({currencySymbolForCode(currencyCode)})
+                  </option>
+                )}
               </select>
             </div>
           </div>

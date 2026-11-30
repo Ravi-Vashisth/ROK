@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Wallet, X, Save, Sparkles, AlertCircle, Paperclip, FileText } from 'lucide-react';
 import {
+  MAX_ATTACHMENT_SIZE_BYTES,
   calculateTaxCents,
   formatDecimalUnits,
   formatLocalCalendarDate,
@@ -10,6 +11,7 @@ import {
   resolveEffectiveCurrency,
   validateUploadedFileBytes,
 } from '../../billingRules';
+import { extractMediaKey, getMedia, isMediaPointer } from '../../mediaStore';
 
 interface ExpenseDrawerModalProps {
   isOpen: boolean;
@@ -79,11 +81,13 @@ export const ExpenseDrawerModal: React.FC<ExpenseDrawerModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [receiptBase64, setReceiptBase64] = useState<string>('');
   const [receiptName, setReceiptName] = useState<string>('');
+  const [isLoadingReceipt, setIsLoadingReceipt] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const receiptInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    let cancelled = false;
     if (initialExpense) {
       setVendor(initialExpense.vendor || '');
       setCategory(initialExpense.category || 'Software & SaaS');
@@ -91,8 +95,25 @@ export const ExpenseDrawerModal: React.FC<ExpenseDrawerModalProps> = ({
       setTaxStr(formatDecimalUnits(initialExpense.tax_cents || 0, activeDecimals));
       setExpenseDate(initialExpense.expense_date || formatLocalCalendarDate());
       setNotes(initialExpense.notes || '');
-      setReceiptBase64(initialExpense.receipt_base64 || '');
+      const rawReceipt = initialExpense.receipt_base64 || '';
+      setReceiptBase64(rawReceipt);
       setReceiptName(initialExpense.receipt_name || '');
+      if (isMediaPointer(rawReceipt)) {
+        setIsLoadingReceipt(true);
+        getMedia(extractMediaKey(rawReceipt))
+          .then((loaded) => {
+            if (cancelled) return;
+            setReceiptBase64((current) =>
+              current === rawReceipt ? (loaded ?? rawReceipt) : current
+            );
+            setIsLoadingReceipt(false);
+          })
+          .catch(() => {
+            if (!cancelled) setIsLoadingReceipt(false);
+          });
+      } else {
+        setIsLoadingReceipt(false);
+      }
     } else {
       setVendor('');
       setCategory('Software & SaaS');
@@ -102,8 +123,12 @@ export const ExpenseDrawerModal: React.FC<ExpenseDrawerModalProps> = ({
       setNotes('');
       setReceiptBase64('');
       setReceiptName('');
+      setIsLoadingReceipt(false);
     }
     setErrorMsg('');
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, initialExpense, activeDecimals]);
 
   useEffect(() => {
@@ -139,6 +164,16 @@ export const ExpenseDrawerModal: React.FC<ExpenseDrawerModalProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+
+    if (file.size === 0) {
+      setErrorMsg('Selected file is empty (0 bytes).');
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+      const limitMb = Math.floor(MAX_ATTACHMENT_SIZE_BYTES / (1024 * 1024));
+      setErrorMsg(`File exceeds maximum allowed size of ${limitMb} MB.`);
+      return;
+    }
 
     try {
       const buffer = await file.arrayBuffer();
@@ -409,7 +444,11 @@ export const ExpenseDrawerModal: React.FC<ExpenseDrawerModalProps> = ({
                   isDarkMode ? 'bg-slate-900/70 border-slate-800' : 'bg-slate-50 border-slate-200'
                 }`}
               >
-                {receiptBase64.startsWith('data:image') ? (
+                {isLoadingReceipt || receiptBase64.startsWith('idb://') ? (
+                  <div className="h-12 w-12 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
+                    <Paperclip className="w-5 h-5 text-slate-400" />
+                  </div>
+                ) : receiptBase64.startsWith('data:image') ? (
                   <img
                     src={receiptBase64}
                     alt={receiptName || 'Receipt preview'}
@@ -423,7 +462,11 @@ export const ExpenseDrawerModal: React.FC<ExpenseDrawerModalProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="font-bold truncate">{receiptName || 'Attached Receipt'}</div>
                   <div className="text-[11px] text-slate-400">
-                    {receiptBase64.startsWith('data:application/pdf') ? 'PDF document ready' : 'Image preview ready'}
+                    {isLoadingReceipt || receiptBase64.startsWith('idb://')
+                      ? 'Stored in local IndexedDB (loading preview...)'
+                      : receiptBase64.startsWith('data:application/pdf')
+                        ? 'PDF document ready'
+                        : 'Image preview ready'}
                   </div>
                 </div>
               </div>

@@ -14,32 +14,19 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  MAX_ATTACHMENT_SIZE_BYTES,
+  SUPPORTED_CURRENCIES,
   TAX_MODE_LABELS,
   TaxMode,
+  currencySymbolForCode,
+  findCurrencyPreset,
   getCurrencyDecimals,
   getRegionalTaxIdLabel,
   normalizeTaxMode,
   validateUploadedFileBytes,
 } from '../../billingRules';
+import { extractMediaKey, getMedia, isMediaPointer } from '../../mediaStore';
 import { ItemsCatalogTab } from '../items/ItemsCatalogTab';
-
-const CURRENCY_SYMBOL_MAP: Record<string, string> = {
-  USD: '$',
-  INR: '₹',
-  EUR: '€',
-  GBP: '£',
-  JPY: '¥',
-  KRW: '₩',
-  CAD: 'C$',
-  AUD: 'A$',
-  AED: 'AED',
-  SAR: 'SAR',
-  KWD: 'KWD',
-  BHD: 'BHD',
-  OMR: 'OMR',
-  JOD: 'JOD',
-  TND: 'TND',
-};
 
 interface SettingsTabProps {
   isDarkMode: boolean;
@@ -102,6 +89,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [defaultNotes, setDefaultNotes] = useState<string>(businessProfile.default_notes || '');
   const [logoBase64, setLogoBase64] = useState<string>(businessProfile.logo_base64 || '');
   const [signatureBase64, setSignatureBase64] = useState<string>(businessProfile.signature_base64 || '');
+  const [resolvedLogoUrl, setResolvedLogoUrl] = useState<string>('');
+  const [resolvedSignatureUrl, setResolvedSignatureUrl] = useState<string>('');
 
   const [uploadError, setUploadError] = useState<string>('');
   const [profileError, setProfileError] = useState<string>('');
@@ -126,6 +115,60 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setSignatureBase64(businessProfile.signature_base64 || '');
   }, [businessProfile]);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!logoBase64) {
+      setResolvedLogoUrl('');
+      return () => {
+        cancelled = true;
+      };
+    }
+    if (!isMediaPointer(logoBase64)) {
+      setResolvedLogoUrl(logoBase64);
+      return () => {
+        cancelled = true;
+      };
+    }
+    setResolvedLogoUrl('');
+    getMedia(extractMediaKey(logoBase64))
+      .then((loaded) => {
+        if (!cancelled) setResolvedLogoUrl(loaded || '');
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedLogoUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [logoBase64]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!signatureBase64) {
+      setResolvedSignatureUrl('');
+      return () => {
+        cancelled = true;
+      };
+    }
+    if (!isMediaPointer(signatureBase64)) {
+      setResolvedSignatureUrl(signatureBase64);
+      return () => {
+        cancelled = true;
+      };
+    }
+    setResolvedSignatureUrl('');
+    getMedia(extractMediaKey(signatureBase64))
+      .then((loaded) => {
+        if (!cancelled) setResolvedSignatureUrl(loaded || '');
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedSignatureUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [signatureBase64]);
+
   const logoInputRef = useRef<HTMLInputElement>(null);
   const signatureInputRef = useRef<HTMLInputElement>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
@@ -134,6 +177,20 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+
+    if (file.size === 0) {
+      const msg = 'Selected file is empty (0 bytes).';
+      setUploadError(msg);
+      onNotify?.(msg, true);
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+      const limitMb = Math.floor(MAX_ATTACHMENT_SIZE_BYTES / (1024 * 1024));
+      const msg = `File exceeds maximum allowed size of ${limitMb} MB.`;
+      setUploadError(msg);
+      onNotify?.(msg, true);
+      return;
+    }
 
     try {
       const buffer = await file.arrayBuffer();
@@ -194,7 +251,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     }
     setProfileError('');
 
-    const sym = CURRENCY_SYMBOL_MAP[currencyCode] || '$';
+    const sym = currencySymbolForCode(currencyCode);
     const parsedPst = Math.min(100, Math.max(0, Math.round(Number(defaultPstRatePercentage) || 0)));
 
     onSaveProfile({
@@ -342,21 +399,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 onChange={(e) => setCurrencyCode(e.target.value)}
                 className={`w-full p-2.5 rounded-xl border ${isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
               >
-                <option value="USD">USD ($)</option>
-                <option value="INR">INR (₹)</option>
-                <option value="EUR">EUR (€)</option>
-                <option value="GBP">GBP (£)</option>
-                <option value="JPY">JPY (¥)</option>
-                <option value="KRW">KRW (₩)</option>
-                <option value="CAD">CAD (C$)</option>
-                <option value="AUD">AUD (A$)</option>
-                <option value="AED">AED (UAE)</option>
-                <option value="SAR">SAR (KSA)</option>
-                <option value="KWD">KWD (Kuwait - 3 dec)</option>
-                <option value="BHD">BHD (Bahrain - 3 dec)</option>
-                <option value="OMR">OMR (Oman - 3 dec)</option>
-                <option value="JOD">JOD (Jordan - 3 dec)</option>
-                <option value="TND">TND (Tunisia - 3 dec)</option>
+                {SUPPORTED_CURRENCIES.map((preset) => (
+                  <option key={preset.code} value={preset.code}>
+                    {preset.label}
+                  </option>
+                ))}
+                {!findCurrencyPreset(currencyCode) && currencyCode && (
+                  <option value={currencyCode}>
+                    {currencyCode} ({currencySymbolForCode(currencyCode)})
+                  </option>
+                )}
               </select>
             </div>
             <div>
@@ -460,8 +512,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               {logoBase64 ? (
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    {!logoBase64.startsWith('idb://') && (
-                      <img src={logoBase64} alt="Logo Preview" className="w-10 h-10 object-contain rounded-lg border border-slate-200 dark:border-slate-700 bg-white" />
+                    {resolvedLogoUrl && (
+                      <img src={resolvedLogoUrl} alt="Logo Preview" className="w-10 h-10 object-contain rounded-lg border border-slate-200 dark:border-slate-700 bg-white" />
                     )}
                     <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" /> Logo Configured
@@ -493,8 +545,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               {signatureBase64 ? (
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    {!signatureBase64.startsWith('idb://') && (
-                      <img src={signatureBase64} alt="Signature Preview" className="w-10 h-10 object-contain rounded-lg border border-slate-200 dark:border-slate-700 bg-white" />
+                    {resolvedSignatureUrl && (
+                      <img src={resolvedSignatureUrl} alt="Signature Preview" className="w-10 h-10 object-contain rounded-lg border border-slate-200 dark:border-slate-700 bg-white" />
                     )}
                     <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" /> ✔ Digital Signature Configured

@@ -49,6 +49,48 @@ String currencySymbolForCode(String currencyCode) {
   }
 }
 
+class CurrencyPreset {
+  final String code;
+  final String symbol;
+  final int decimals;
+  final String label;
+
+  const CurrencyPreset({
+    required this.code,
+    required this.symbol,
+    required this.decimals,
+    required this.label,
+  });
+}
+
+const List<CurrencyPreset> supportedCurrencies = [
+  CurrencyPreset(code: 'USD', symbol: '\$', decimals: 2, label: 'USD (\$) - US Dollar'),
+  CurrencyPreset(code: 'INR', symbol: '₹', decimals: 2, label: 'INR (₹) - Indian Rupee'),
+  CurrencyPreset(code: 'EUR', symbol: '€', decimals: 2, label: 'EUR (€) - Euro'),
+  CurrencyPreset(code: 'GBP', symbol: '£', decimals: 2, label: 'GBP (£) - British Pound'),
+  CurrencyPreset(code: 'CAD', symbol: 'C\$', decimals: 2, label: 'CAD (C\$) - Canadian Dollar'),
+  CurrencyPreset(code: 'AUD', symbol: 'A\$', decimals: 2, label: 'AUD (A\$) - Australian Dollar'),
+  CurrencyPreset(code: 'AED', symbol: 'AED', decimals: 2, label: 'AED - UAE Dirham'),
+  CurrencyPreset(code: 'SAR', symbol: 'SAR', decimals: 2, label: 'SAR - Saudi Riyal'),
+  CurrencyPreset(code: 'KWD', symbol: 'KWD', decimals: 3, label: 'KWD (3 dec) - Kuwaiti Dinar'),
+  CurrencyPreset(code: 'BHD', symbol: 'BHD', decimals: 3, label: 'BHD (3 dec) - Bahraini Dinar'),
+  CurrencyPreset(code: 'OMR', symbol: 'OMR', decimals: 3, label: 'OMR (3 dec) - Omani Rial'),
+  CurrencyPreset(code: 'JOD', symbol: 'JOD', decimals: 3, label: 'JOD (3 dec) - Jordanian Dinar'),
+  CurrencyPreset(code: 'TND', symbol: 'TND', decimals: 3, label: 'TND (3 dec) - Tunisian Dinar'),
+  CurrencyPreset(code: 'JPY', symbol: '¥', decimals: 0, label: 'JPY (¥) - Japanese Yen'),
+  CurrencyPreset(code: 'KRW', symbol: '₩', decimals: 0, label: 'KRW (₩) - S. Korean Won'),
+  CurrencyPreset(code: 'VND', symbol: '₫', decimals: 0, label: 'VND (₫) - Vietnamese Dong'),
+  CurrencyPreset(code: 'CLP', symbol: 'CLP', decimals: 0, label: 'CLP (0 dec) - Chilean Peso'),
+];
+
+CurrencyPreset? findCurrencyPreset(String code) {
+  final upper = code.trim().toUpperCase();
+  for (final preset in supportedCurrencies) {
+    if (preset.code == upper) return preset;
+  }
+  return null;
+}
+
 /// Formats an unsigned integer part with deterministic digit grouping independent of OS locale.
 /// Uses Indian numbering (12,34,567) when [currencyCode] is 'INR', otherwise standard 3-digit grouping.
 String formatIntegerGrouped(int absWhole, [String currencyCode = '']) {
@@ -780,3 +822,56 @@ bool containsRtlCharacters(String text) {
   }
   return false;
 }
+
+class CatalogPresetCurrencyCheck {
+  final bool isMismatch;
+  final ResolvedCurrency presetCurrency;
+  final ResolvedCurrency documentCurrency;
+  final String formattedPresetPrice;
+
+  const CatalogPresetCurrencyCheck({
+    required this.isMismatch,
+    required this.presetCurrency,
+    required this.documentCurrency,
+    required this.formattedPresetPrice,
+  });
+}
+
+/// Checks whether a catalog preset item's currency differs from the active document currency.
+/// Prevents silent 1:1 minor-unit copy across incompatible currencies (e.g. ¥50,000 -> $500.00).
+CatalogPresetCurrencyCheck checkCatalogPresetCurrency({
+  required int presetUnitPriceUnits,
+  required String presetCurrencyCode,
+  int? presetCurrencyDecimals,
+  required String docCurrencyCode,
+  required String docCurrencySymbol,
+  int? docCurrencyDecimals,
+}) {
+  final docCur = resolveEffectiveCurrency(
+    recordCode: docCurrencyCode,
+    recordSymbol: docCurrencySymbol,
+    recordDecimals: docCurrencyDecimals,
+  );
+  final presetCur = resolveEffectiveCurrency(
+    recordCode: presetCurrencyCode,
+    recordDecimals:
+        presetCurrencyCode.trim().isNotEmpty ? presetCurrencyDecimals : null,
+    defaultCode: docCur.code,
+    defaultSymbol: docCur.symbol,
+    defaultDecimals: docCur.decimals,
+  );
+  final isMismatch = presetCur.code != docCur.code;
+  final formattedPresetPrice = formatMoney(
+    presetUnitPriceUnits,
+    symbol: presetCur.symbol,
+    decimals: presetCur.decimals,
+    currencyCode: presetCur.code,
+  );
+  return CatalogPresetCurrencyCheck(
+    isMismatch: isMismatch,
+    presetCurrency: presetCur,
+    documentCurrency: docCur,
+    formattedPresetPrice: formattedPresetPrice,
+  );
+}
+

@@ -15,6 +15,7 @@ import 'package:billing_app/features/estimates/models/estimate_record.dart';
 import 'package:billing_app/features/invoices/models/invoice_record.dart';
 import 'package:billing_app/features/estimates/providers/estimates_provider.dart';
 import 'package:billing_app/features/invoices/providers/invoices_provider.dart';
+import 'package:billing_app/features/items/models/saved_item.dart';
 import 'package:billing_app/features/items/providers/saved_items_provider.dart';
 
 class LineItemEntry {
@@ -221,8 +222,57 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
     setState(() => _items = removeLineItemAt(_items, index));
   }
 
+  void _insertPresetLineItem(SavedItem item, int unitPriceCents) {
+    setState(() {
+      final newEntry = LineItemEntry(
+        description: item.title,
+        sacHsn: item.sacHsn,
+        quantity: 1,
+        unitPriceCents: unitPriceCents,
+        taxSlab: isZeroRatedTaxMode(_taxMode) ? 0 : 10,
+      );
+      if (_items.length == 1 &&
+          _items.first.description.trim().isEmpty &&
+          _items.first.unitPriceCents == 0) {
+        _items[0] = newEntry;
+      } else {
+        _items.add(newEntry);
+      }
+    });
+  }
+
+  Future<void> _handleSelectPresetItem(
+    SavedItem item,
+    String docCode,
+    String docSym,
+    int docDec,
+  ) async {
+    final check = checkCatalogPresetCurrency(
+      presetUnitPriceUnits: item.defaultPriceCents,
+      presetCurrencyCode: item.currencyCode,
+      presetCurrencyDecimals: item.currencyCode.trim().isNotEmpty ? item.currencyDecimals : null,
+      docCurrencyCode: docCode,
+      docCurrencySymbol: docSym,
+      docCurrencyDecimals: docDec,
+    );
+    if (!check.isMismatch) {
+      _insertPresetLineItem(item, item.defaultPriceCents);
+      return;
+    }
+
+    final convertedUnits = await showDialog<int>(
+      context: context,
+      builder: (_) => _CurrencyMismatchDialog(
+        itemTitle: item.title,
+        check: check,
+      ),
+    );
+    if (!mounted || convertedUnits == null) return;
+    _insertPresetLineItem(item, convertedUnits);
+  }
+
   List<LineItemEntry> get _validItems => _items
-      .where((i) => !(i.description.trim().isEmpty && i.unitPriceCents == 0))
+      .where((i) => i.description.trim().isNotEmpty)
       .toList();
 
   int get _activeDecimals {
@@ -323,6 +373,17 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please enter a valid Issue Date in YYYY-MM-DD format.'),
+        ),
+      );
+      return;
+    }
+
+    if (_items.any((i) =>
+        i.description.trim().isEmpty &&
+        (i.unitPriceCents > 0 || i.sacHsn.trim().isNotEmpty))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Every priced line item must have a description (or remove the row).'),
         ),
       );
       return;
@@ -586,47 +647,44 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
       ),
       onChanged: (_) => setState(() {}),
     );
+    final rawDocCurrencyCode = (_overrideCurrencyCode ?? profile.currencyCode).trim().toUpperCase();
+    final activeDocCurrencyCode = rawDocCurrencyCode.isNotEmpty ? rawDocCurrencyCode : 'USD';
+    final currencyItems = <DropdownMenuItem<String>>[
+      ...supportedCurrencies.map(
+        (preset) => DropdownMenuItem<String>(
+          value: preset.code,
+          child: Text(
+            preset.label,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+      if (findCurrencyPreset(activeDocCurrencyCode) == null)
+        DropdownMenuItem<String>(
+          value: activeDocCurrencyCode,
+          child: Text(
+            '$activeDocCurrencyCode (${_overrideCurrencySymbol ?? profile.currencySymbol})',
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+    ];
+
     final currencyOverrideDropdown = DropdownButtonFormField<String>(
-      value: _overrideCurrencyCode ?? profile.currencyCode,
+      value: activeDocCurrencyCode,
       isExpanded: true,
       decoration: const InputDecoration(
         labelText: 'Currency Override',
         border: OutlineInputBorder(),
         isDense: true,
       ),
-      items: const [
-        DropdownMenuItem(value: 'USD', child: Text('USD (\$)')),
-        DropdownMenuItem(value: 'INR', child: Text('INR (₹)')),
-        DropdownMenuItem(value: 'EUR', child: Text('EUR (€)')),
-        DropdownMenuItem(value: 'GBP', child: Text('GBP (£)')),
-        DropdownMenuItem(value: 'JPY', child: Text('JPY (¥)')),
-        DropdownMenuItem(value: 'KRW', child: Text('KRW (₩)')),
-        DropdownMenuItem(value: 'CAD', child: Text('CAD (C\$)')),
-        DropdownMenuItem(value: 'AUD', child: Text('AUD (A\$)')),
-        DropdownMenuItem(value: 'AED', child: Text('AED (UAE)')),
-        DropdownMenuItem(value: 'SAR', child: Text('SAR (KSA)')),
-        DropdownMenuItem(value: 'KWD', child: Text('KWD (Kuwait - 3 dec)')),
-        DropdownMenuItem(value: 'BHD', child: Text('BHD (Bahrain - 3 dec)')),
-        DropdownMenuItem(value: 'OMR', child: Text('OMR (Oman - 3 dec)')),
-        DropdownMenuItem(value: 'JOD', child: Text('JOD (Jordan - 3 dec)')),
-        DropdownMenuItem(value: 'TND', child: Text('TND (Tunisia - 3 dec)')),
-      ],
+      items: currencyItems,
       onChanged: (code) {
         if (code == null) return;
+        final preset = findCurrencyPreset(code);
         setState(() {
           _overrideCurrencyCode = code;
-          _overrideCurrencyDecimals = getCurrencyDecimals(code);
-          if (code == 'INR') { _overrideCurrencySymbol = '₹'; }
-          else if (code == 'EUR') { _overrideCurrencySymbol = '€'; }
-          else if (code == 'GBP') { _overrideCurrencySymbol = '£'; }
-          else if (code == 'JPY') { _overrideCurrencySymbol = '¥'; }
-          else if (code == 'KRW') { _overrideCurrencySymbol = '₩'; }
-          else if (code == 'CAD') { _overrideCurrencySymbol = 'C\$'; }
-          else if (code == 'AUD') { _overrideCurrencySymbol = 'A\$'; }
-          else if (code == 'AED' || code == 'SAR' || code == 'KWD' || code == 'BHD' || code == 'OMR' || code == 'JOD' || code == 'TND') {
-            _overrideCurrencySymbol = code;
-          }
-          else { _overrideCurrencySymbol = '\$'; }
+          _overrideCurrencyDecimals = preset?.decimals ?? getCurrencyDecimals(code);
+          _overrideCurrencySymbol = preset?.symbol ?? currencySymbolForCode(code);
         });
       },
     );
@@ -789,22 +847,7 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
                   onChanged: (itemId) {
                     if (itemId == null) return;
                     final item = catalog.firstWhere((it) => it.id == itemId);
-                    setState(() {
-                      final newEntry = LineItemEntry(
-                        description: item.title,
-                        sacHsn: item.sacHsn,
-                        quantity: 1,
-                        unitPriceCents: item.defaultPriceCents,
-                        taxSlab: 10,
-                      );
-                      if (_items.length == 1 &&
-                          _items.first.description.trim().isEmpty &&
-                          _items.first.unitPriceCents == 0) {
-                        _items[0] = newEntry;
-                      } else {
-                        _items.add(newEntry);
-                      }
-                    });
+                    _handleSelectPresetItem(item, curCode, curSym, curDec);
                   },
                 ),
               ],
@@ -848,7 +891,10 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
                 labelText: 'Qty',
                 isDense: true,
               ),
-              onChanged: (v) => setState(() => item.quantity = int.tryParse(v) ?? 1),
+              onChanged: (v) {
+                final parsed = int.tryParse(v);
+                setState(() => item.quantity = (parsed == null || parsed < 1) ? 1 : parsed);
+              },
             );
             final priceField = TextFormField(
               key: ValueKey('price_${item.id}_$curDec'),
@@ -1335,3 +1381,112 @@ class _InvoiceEditorScreenState extends ConsumerState<InvoiceEditorScreen> {
     );
   }
 }
+
+class _CurrencyMismatchDialog extends StatefulWidget {
+  final String itemTitle;
+  final CatalogPresetCurrencyCheck check;
+
+  const _CurrencyMismatchDialog({
+    required this.itemTitle,
+    required this.check,
+  });
+
+  @override
+  State<_CurrencyMismatchDialog> createState() => _CurrencyMismatchDialogState();
+}
+
+class _CurrencyMismatchDialogState extends State<_CurrencyMismatchDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _priceController = TextEditingController();
+
+  @override
+  void dispose() {
+    _priceController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final warningTone = AppSemanticColors.resolve(
+      Theme.of(context).brightness,
+      SemanticStatus.warning,
+    );
+    final presetCur = widget.check.presetCurrency;
+    final docCur = widget.check.documentCurrency;
+    final hintExample = docCur.decimals == 0
+        ? 'e.g. 500'
+        : (docCur.decimals == 3 ? 'e.g. 125.000' : 'e.g. 325.00');
+
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      title: Row(
+        children: [
+          Icon(Icons.currency_exchange, color: warningTone.icon, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Currency Mismatch (${presetCur.code} → ${docCur.code})',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 420,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+        ),
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Catalog item "${widget.itemTitle}" is saved at ${widget.check.formattedPresetPrice} (${presetCur.code}), while this document is billed in ${docCur.code} (${docCur.symbol}). Enter the converted unit price to prevent raw minor-unit distortion.',
+                  style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _priceController,
+                  autofocus: true,
+                  keyboardType: docCur.decimals == 0
+                      ? TextInputType.number
+                      : const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: 'Converted Unit Price (${docCur.code} ${docCur.symbol}) *',
+                    hintText: hintExample,
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (val) {
+                    if (val == null || parsePriceToUnits(val.trim(), docCur.decimals) <= 0) {
+                      return 'Enter a converted unit price greater than 0 in ${docCur.code}';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            final units = parsePriceToUnits(_priceController.text.trim(), docCur.decimals);
+            Navigator.of(context).pop(units);
+          },
+          child: const Text('Convert & Add Item'),
+        ),
+      ],
+    );
+  }
+}
+

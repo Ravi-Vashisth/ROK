@@ -211,6 +211,38 @@ export function currencySymbolForCode(currencyCode: string): string {
   }
 }
 
+export interface CurrencyPreset {
+  code: string;
+  symbol: string;
+  decimals: number;
+  label: string;
+}
+
+export const SUPPORTED_CURRENCIES: readonly CurrencyPreset[] = [
+  { code: 'USD', symbol: '$', decimals: 2, label: 'USD ($) - US Dollar' },
+  { code: 'INR', symbol: '₹', decimals: 2, label: 'INR (₹) - Indian Rupee' },
+  { code: 'EUR', symbol: '€', decimals: 2, label: 'EUR (€) - Euro' },
+  { code: 'GBP', symbol: '£', decimals: 2, label: 'GBP (£) - British Pound' },
+  { code: 'CAD', symbol: 'C$', decimals: 2, label: 'CAD (C$) - Canadian Dollar' },
+  { code: 'AUD', symbol: 'A$', decimals: 2, label: 'AUD (A$) - Australian Dollar' },
+  { code: 'AED', symbol: 'AED', decimals: 2, label: 'AED - UAE Dirham' },
+  { code: 'SAR', symbol: 'SAR', decimals: 2, label: 'SAR - Saudi Riyal' },
+  { code: 'KWD', symbol: 'KWD', decimals: 3, label: 'KWD (3 dec) - Kuwaiti Dinar' },
+  { code: 'BHD', symbol: 'BHD', decimals: 3, label: 'BHD (3 dec) - Bahraini Dinar' },
+  { code: 'OMR', symbol: 'OMR', decimals: 3, label: 'OMR (3 dec) - Omani Rial' },
+  { code: 'JOD', symbol: 'JOD', decimals: 3, label: 'JOD (3 dec) - Jordanian Dinar' },
+  { code: 'TND', symbol: 'TND', decimals: 3, label: 'TND (3 dec) - Tunisian Dinar' },
+  { code: 'JPY', symbol: '¥', decimals: 0, label: 'JPY (¥) - Japanese Yen' },
+  { code: 'KRW', symbol: '₩', decimals: 0, label: 'KRW (₩) - S. Korean Won' },
+  { code: 'VND', symbol: '₫', decimals: 0, label: 'VND (₫) - Vietnamese Dong' },
+  { code: 'CLP', symbol: 'CLP', decimals: 0, label: 'CLP (0 dec) - Chilean Peso' },
+];
+
+export function findCurrencyPreset(code: string): CurrencyPreset | undefined {
+  const upper = (code || '').trim().toUpperCase();
+  return SUPPORTED_CURRENCIES.find((c) => c.code === upper);
+}
+
 /**
  * Formats an unsigned integer part with deterministic digit grouping independent of OS locale.
  * Uses Indian numbering (12,34,567) when currencyCode is 'INR', otherwise standard 3-digit grouping.
@@ -2746,3 +2778,51 @@ export function removeLineItemById<T extends { id: string }>(
 ): T[] {
   return items.filter((item) => item.id !== id);
 }
+
+export interface CatalogPresetCurrencyCheck {
+  isMismatch: boolean;
+  presetCurrency: ResolvedCurrency;
+  documentCurrency: ResolvedCurrency;
+  formattedPresetPrice: string;
+}
+
+/**
+ * Checks whether a catalog preset item's currency differs from the active document currency.
+ * Prevents silent 1:1 minor-unit copy across incompatible currencies (e.g. ¥50,000 -> $500.00).
+ */
+export function checkCatalogPresetCurrency(params: {
+  presetUnitPriceUnits: number;
+  presetCurrencyCode?: string;
+  presetCurrencyDecimals?: number;
+  docCurrencyCode?: string;
+  docCurrencySymbol?: string;
+  docCurrencyDecimals?: number;
+}): CatalogPresetCurrencyCheck {
+  const docCur = resolveEffectiveCurrency({
+    recordCode: params.docCurrencyCode,
+    recordSymbol: params.docCurrencySymbol,
+    recordDecimals: params.docCurrencyDecimals,
+  });
+  const trimmedPresetCode = (params.presetCurrencyCode || '').trim();
+  const presetCur = resolveEffectiveCurrency({
+    recordCode: trimmedPresetCode,
+    recordDecimals: trimmedPresetCode ? params.presetCurrencyDecimals : undefined,
+    defaultCode: docCur.code,
+    defaultSymbol: docCur.symbol,
+    defaultDecimals: docCur.decimals,
+  });
+  const isMismatch = presetCur.code !== docCur.code;
+  const formattedPresetPrice = formatMoney(
+    params.presetUnitPriceUnits,
+    presetCur.symbol,
+    presetCur.decimals,
+    presetCur.code
+  );
+  return {
+    isMismatch,
+    presetCurrency: presetCur,
+    documentCurrency: docCur,
+    formattedPresetPrice,
+  };
+}
+

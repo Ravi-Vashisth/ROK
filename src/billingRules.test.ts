@@ -43,6 +43,7 @@ import {
   normalizeTaxMode,
   isZeroRatedTaxMode,
   computeRegionalTaxCents,
+  checkCatalogPresetCurrency,
   resolveRegionalTaxBreakdown,
   getRegionalTaxIdLabel,
   resolveEffectiveCurrency,
@@ -73,6 +74,8 @@ import {
   removeLineItemById,
   currencySymbolForCode,
   formatIntegerGrouped,
+  SUPPORTED_CURRENCIES,
+  findCurrencyPreset,
 } from './billingRules';
 
 // ============================================================================
@@ -1929,3 +1932,77 @@ test('Task 17: smsto fallback URI, macOS &body= detection, empty-email mailto gu
   assert.equal(containsRtlCharacters('Dubai Studio AED 1,500.00 ₹100 ¥500'), false);
   assert.equal(containsRtlCharacters(''), false);
 });
+
+test('Task 18: checkCatalogPresetCurrency blocks silent minor-unit copy across incompatible currencies', () => {
+  // Matching USD -> USD is allowed directly
+  const sameCur = checkCatalogPresetCurrency({
+    presetUnitPriceUnits: 150000,
+    presetCurrencyCode: 'USD',
+    presetCurrencyDecimals: 2,
+    docCurrencyCode: 'USD',
+    docCurrencySymbol: '$',
+    docCurrencyDecimals: 2,
+  });
+  assert.equal(sameCur.isMismatch, false);
+  assert.equal(sameCur.formattedPresetPrice, '$1,500.00');
+
+  // Legacy catalog preset without currency code falls back to doc currency safely
+  const legacyCur = checkCatalogPresetCurrency({
+    presetUnitPriceUnits: 50000,
+    presetCurrencyCode: '',
+    docCurrencyCode: 'JPY',
+    docCurrencySymbol: '¥',
+    docCurrencyDecimals: 0,
+  });
+  assert.equal(legacyCur.isMismatch, false);
+  assert.equal(legacyCur.presetCurrency.code, 'JPY');
+  assert.equal(legacyCur.formattedPresetPrice, '¥50,000');
+
+  // JPY ¥50,000 into USD invoice must flag mismatch (preventing silent $500.00 distortion)
+  const jpyIntoUsd = checkCatalogPresetCurrency({
+    presetUnitPriceUnits: 50000,
+    presetCurrencyCode: 'JPY',
+    presetCurrencyDecimals: 0,
+    docCurrencyCode: 'USD',
+    docCurrencySymbol: '$',
+    docCurrencyDecimals: 2,
+  });
+  assert.equal(jpyIntoUsd.isMismatch, true);
+  assert.equal(jpyIntoUsd.presetCurrency.code, 'JPY');
+  assert.equal(jpyIntoUsd.presetCurrency.decimals, 0);
+  assert.equal(jpyIntoUsd.documentCurrency.code, 'USD');
+  assert.equal(jpyIntoUsd.documentCurrency.decimals, 2);
+  assert.equal(jpyIntoUsd.formattedPresetPrice, '¥50,000');
+
+  // 3-decimal KWD into 2-decimal EUR invoice flags mismatch with exact KWD formatting
+  const kwdIntoEur = checkCatalogPresetCurrency({
+    presetUnitPriceUnits: 125500,
+    presetCurrencyCode: 'KWD',
+    presetCurrencyDecimals: 3,
+    docCurrencyCode: 'EUR',
+    docCurrencySymbol: '€',
+    docCurrencyDecimals: 2,
+  });
+  assert.equal(kwdIntoEur.isMismatch, true);
+  assert.equal(kwdIntoEur.presetCurrency.decimals, 3);
+  assert.equal(kwdIntoEur.formattedPresetPrice, 'KWD125.500');
+});
+
+test('Task 19: SUPPORTED_CURRENCIES covers all 17 currencies including VND and CLP cleanly', () => {
+  assert.equal(SUPPORTED_CURRENCIES.length, 17);
+  const codes = SUPPORTED_CURRENCIES.map((c) => c.code);
+  assert.ok(codes.includes('VND'));
+  assert.ok(codes.includes('CLP'));
+
+  for (const preset of SUPPORTED_CURRENCIES) {
+    assert.equal(getCurrencyDecimals(preset.code), preset.decimals);
+    assert.equal(currencySymbolForCode(preset.code), preset.symbol);
+    assert.equal(findCurrencyPreset(preset.code.toLowerCase())?.code, preset.code);
+  }
+
+  assert.equal(findCurrencyPreset('vnd')?.symbol, '₫');
+  assert.equal(findCurrencyPreset('vnd')?.decimals, 0);
+  assert.equal(findCurrencyPreset('clp')?.decimals, 0);
+  assert.equal(findCurrencyPreset('XYZ'), undefined);
+});
+

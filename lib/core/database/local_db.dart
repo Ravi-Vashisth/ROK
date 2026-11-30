@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -23,6 +24,7 @@ void _ensureColumns(Database db, String table, List<String> columnDefs) {
 /// Applies schema creation, missing-column migrations, and sync-column backfills
 /// on an open [Database] connection.
 void initializeLocalSchema(Database db) {
+  db.execute('PRAGMA busy_timeout = 5000;');
   try {
     db.execute('PRAGMA journal_mode = WAL;');
   } on SqliteException {
@@ -279,7 +281,10 @@ void initializeLocalSchema(Database db) {
       strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
     FROM invoices i
     WHERE i.status = 'PAID'
-      AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id = i.id);
+      AND i.deleted_at IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM payments p WHERE p.invoice_id = i.id AND p.deleted_at IS NULL
+      );
   ''');
 
   // 6. Estimates / Quotes Table
@@ -443,11 +448,92 @@ void initializeLocalSchema(Database db) {
   ''');
 }
 
-/// Opens and configures the local SQLite database file in the application documents directory.
+/// Performs a one-time, crash-safe migration of [fileName] (plus any unmerged WAL/SHM
+/// sidecars) from [legacyDir] (Documents) into [targetDir] (Application Support).
+/// Returns `true` when migration copied the legacy DB, or `false` if already present / nothing to migrate.
+Future<bool> migrateLegacyDatabaseFile({
+  required Directory legacyDir,
+  required Directory targetDir,
+  String fileName = 'billing_local.db',
+}) async {
+  await targetDir.create(recursive: true);
+
+  final targetFile = File(p.join(targetDir.path, fileName));
+  final legacyFile = File(p.join(legacyDir.path, fileName));
+  if (targetFile.existsSync() || !legacyFile.existsSync()) {
+    return false;
+  }
+
+  // Flush any pending WAL frames on the legacy file before copying so the target is self-contained.
+  Database? legacyDb;
+  try {
+    legacyDb = sqlite3.open(legacyFile.path);
+    legacyDb.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+  } on SqliteException {
+    // If checkpointing fails (e.g. legacy handle conflict), copy WAL/SHM sidecars alongside below.
+  } finally {
+    legacyDb?.dispose();
+  }
+
+  final stagingFile = File('${targetFile.path}.migrating.tmp');
+  if (stagingFile.existsSync()) {
+    stagingFile.deleteSync();
+  }
+
+  try {
+    final legacySize = legacyFile.lengthSync();
+    await legacyFile.copy(stagingFile.path);
+    if (stagingFile.lengthSync() != legacySize) {
+      throw const FileSystemException('Legacy database copy failed byte-size verification.');
+    }
+
+    for (final suffix in const ['-wal', '-shm']) {
+      final legacySidecar = File('${legacyFile.path}$suffix');
+      if (legacySidecar.existsSync()) {
+        await legacySidecar.copy('${targetFile.path}$suffix');
+      }
+    }
+
+    await stagingFile.rename(targetFile.path);
+
+    // Archive legacy Documents/ copy + sidecars so iOS Files / OneDrive never surface a stale DB.
+    for (final suffix in const ['', '-wal', '-shm']) {
+      final legacyArtifact = File('${legacyFile.path}$suffix');
+      if (legacyArtifact.existsSync()) {
+        final archivedArtifact = File('${legacyArtifact.path}.migrated.bak');
+        if (archivedArtifact.existsSync()) {
+          archivedArtifact.deleteSync();
+        }
+        try {
+          legacyArtifact.renameSync(archivedArtifact.path);
+        } catch (_) {
+          // Non-fatal if OS holds a transient lock on legacy sidecar; target DB is already live.
+        }
+      }
+    }
+
+    return true;
+  } catch (e) {
+    if (stagingFile.existsSync()) {
+      try {
+        stagingFile.deleteSync();
+      } catch (_) {}
+    }
+    rethrow;
+  }
+}
+
+/// Opens and configures the local SQLite database file in the application support directory
+/// (migrating once from legacy Documents directory if present).
 /// Propagates errors cleanly instead of silently falling back to volatile in-memory storage.
 Future<Database> openLocalDatabase() async {
+  final supportDir = await getApplicationSupportDirectory();
+  await supportDir.create(recursive: true);
   final docsDir = await getApplicationDocumentsDirectory();
-  final dbPath = p.join(docsDir.path, 'billing_local.db');
+  if (p.normalize(docsDir.path) != p.normalize(supportDir.path)) {
+    await migrateLegacyDatabaseFile(legacyDir: docsDir, targetDir: supportDir);
+  }
+  final dbPath = p.join(supportDir.path, 'billing_local.db');
   final Database db = sqlite3.open(dbPath);
   initializeLocalSchema(db);
   return db;
